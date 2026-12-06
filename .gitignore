@@ -1,0 +1,33 @@
+# 依赖与构建产物
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Python 运行时
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 本地运行数据与密钥（含 SQLite、审计、备份、上传、网关密钥）
+backend/data/
+backend/app/data/workspaces/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.err
+backend/_*.py
+.jwt_secret
+.env
+.env.*
+
+# 编辑器与工具缓存
+.idea/
+.vscode/
+.DS_Store
+.playwright-cli/

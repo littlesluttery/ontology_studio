@@ -1,0 +1,92 @@
+:root {
+  --el-color-primary: #4f46e5;
+  --el-color-success: #16a34a;
+  --el-color-warning: #d97706;
+  --el-color-danger: #dc2626;
+  --el-color-info: #2563eb;
+  --el-font-family: var(--font-family);
+  --el-border-radius-base: 8px;
+  --el-border-color: #e3e8f0;
+  --el-border-color-light: #eef1f6;
+  --el-text-color-primary: #1e293b;
+  --el-text-color-regular: #475569;
+  --el-bg-color: #ffffff;
+}
+
+.el-button {
+  font-weight: 500;
+}
+.el-button--small {
+  font-size: 11px;
+  height: 26px;
+  padding: 0 10px;
+}
+.el-card {
+  border-radius: var(--radius);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow);
+}
+.el-dialog {
+  border-radius: var(--radius);
+}
+.el-dialog__header {
+  border-bottom: 1px solid var(--color-border-2);
+  padding: 16px 20px;
+  margin-right: 0;
+}
+.el-dialog__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.el-dialog__body {
+  padding: 18px 20px;
+}
+.el-drawer__header {
+  margin-bottom: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border-2);
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--color-text);
+}
+.el-tabs__header {
+  margin: 0;
+}
+.el-tabs__item {
+  font-size: 12px;
+}
+.el-table {
+  font-size: 11.5px;
+  --el-table-header-bg-color: #fafbfd;
+  --el-table-border-color: #eef1f6;
+}
+.el-table th.el-table__cell {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 8px;
+}
+.el-form-item__label {
+  font-size: 12px;
+  color: var(--color-text-2);
+}
+.el-message-box {
+  border-radius: var(--radius);
+}
+.el-tag {
+  border: none;
+  font-weight: 600;
+}
+.el-tree-node__content {
+  height: 30px;
+  font-size: 12px;
+}
+.el-drawer {
+  --el-drawer-padding-primary: 0;
+}
+.el-notification {
+  border-radius: var(--radius);
+}

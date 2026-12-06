@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>端到端本体建模平台 · UI/UE 设计图</title>
+<style>
+:root{
+  --primary:#4F46E5; --primary-2:#6366F1; --primary-bg:#EEF2FF;
+  --teal:#0D9488; --teal-bg:#F0FDFA;
+  --bg:#F4F6FA; --surface:#FFFFFF; --surface-2:#FAFBFD;
+  --border:#E3E8F0; --border-2:#EEF1F6;
+  --text:#1E293B; --text-2:#64748B; --text-3:#94A3B8;
+  --success:#16A34A; --success-bg:#F0FDF4;
+  --warn:#D97706; --warn-bg:#FFFBEB;
+  --danger:#DC2626; --danger-bg:#FEF2F2;
+  --info:#2563EB; --info-bg:#EFF6FF;
+  --radius:12px; --radius-s:8px;
+  --shadow:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+  --shadow-md:0 8px 24px rgba(16,24,40,.08);
+  --font:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.app{display:flex;min-height:100vh}
+
+/* ---------- Sidebar ---------- */
+.sidebar{width:232px;flex:0 0 232px;background:#111827;color:#CBD5E1;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:20px 20px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#7C3AED);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:17px;box-shadow:0 4px 12px rgba(79,70,229,.4)}
+.brand b{color:#fff;font-size:15px;display:block;letter-spacing:.3px}
+.brand small{color:#64748B;font-size:10px;letter-spacing:1px}
+.nav{padding:12px 10px;flex:1}
+.nav-label{font-size:10px;color:#64748B;letter-spacing:1.5px;padding:14px 12px 6px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:8px;cursor:pointer;margin-bottom:2px;color:#94A3B8;font-size:13px;transition:.15s;border:none;width:100%;text-align:left;background:transparent}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#E2E8F0}
+.nav-item.active{background:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(79,70,229,.35)}
+.nav-item .ic{width:18px;height:18px;flex:0 0 18px;opacity:.9}
+.nav-item .badge{margin-left:auto;background:rgba(255,255,255,.14);border-radius:10px;padding:1px 7px;font-size:10px}
+.nav-item.active .badge{background:rgba(255,255,255,.25)}
+.side-foot{padding:14px 18px;border-top:1px solid rgba(255,255,255,.08);font-size:11px;color:#64748B}
+.side-foot .env{display:flex;align-items:center;gap:7px;color:#34D399;margin-bottom:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+
+/* ---------- Main ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{height:58px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 24px;position:sticky;top:0;z-index:20}
+.crumb{font-size:13px;color:var(--text-2)}
+.crumb b{color:var(--text);font-weight:600}
+.top-search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 12px;width:250px;color:var(--text-3)}
+.top-search input{border:none;background:transparent;outline:none;font-size:12px;width:100%;font-family:inherit}
+.top-ic{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--text-2);cursor:pointer;position:relative}
+.top-ic:hover{background:var(--bg)}
+.top-ic .rd{position:absolute;top:6px;right:7px;width:7px;height:7px;background:var(--danger);border-radius:50%;border:2px solid #fff}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#0EA5E9,#4F46E5);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.content{padding:24px;flex:1}
+.screen{display:none;animation:fade .25s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- Generic ---------- */
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:20px;gap:16px;flex-wrap:wrap}
+.page-head h1{font-size:21px;font-weight:700;letter-spacing:-.3px}
+.page-head p{color:var(--text-2);font-size:12px;margin-top:5px}
+.page-head .actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--border);background:var(--surface);color:var(--text);padding:8px 14px;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;transition:.15s;font-weight:500}
+.btn:hover{border-color:var(--primary);color:var(--primary)}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary);box-shadow:0 2px 8px rgba(79,70,229,.25)}
+.btn.primary:hover{background:#4338CA}
+.btn.teal{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn.sm{padding:5px 10px;font-size:11px}
+.btn.ghost{border-color:transparent;background:transparent}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card-h{padding:14px 18px;border-bottom:1px solid var(--border-2);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-h h3{font-size:13px;font-weight:650}
+.card-h .sub{font-size:11px;color:var(--text-3)}
+.card-b{padding:18px}
+.grid{display:grid;gap:16px}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600}
+.tag.g{background:var(--success-bg);color:var(--success)}
+.tag.o{background:var(--warn-bg);color:var(--warn)}
+.tag.r{background:var(--danger-bg);color:var(--danger)}
+.tag.b{background:var(--info-bg);color:var(--info)}
+.tag.p{background:var(--primary-bg);color:var(--primary)}
+.tag.t{background:var(--teal-bg);color:var(--teal)}
+.tag.gray{background:var(--bg);color:var(--text-2)}
+.sec-title{font-size:11px;letter-spacing:1px;color:var(--text-3);text-transform:uppercase;font-weight:700;margin:4px 0 12px}
+
+/* ---------- Screen 1: Dashboard ---------- */
+.stat-grid{grid-template-columns:repeat(5,1fr)}
+.stat{padding:16px 18px}
+.stat .lbl{font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:6px}
+.stat .num{font-size:26px;font-weight:750;margin-top:8px;letter-spacing:-1px}
+.stat .delta{font-size:11px;margin-top:4px;color:var(--success)}
+.stat .delta.warn{color:var(--warn)}
+.stat .icbox{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-left:auto}
+.center-grid{grid-template-columns:repeat(2,1fr)}
+.center-card{padding:18px;cursor:pointer;transition:.18s;position:relative;overflow:hidden}
+.center-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:var(--primary)}
+.center-card .cico{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.center-card h4{font-size:14px;margin-bottom:5px}
+.center-card p{font-size:11.5px;color:var(--text-2);line-height:1.6}
+.center-card .arrow{position:absolute;top:18px;right:18px;color:var(--text-3)}
+.center-card .flow{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px}
+.center-card .flow span{font-size:10px;background:var(--bg);border:1px solid var(--border-2);padding:3px 7px;border-radius:5px;color:var(--text-2)}
+.two-col{grid-template-columns:1.5fr 1fr}
+.act-item{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--border-2)}
+.act-item:last-child{border:none}
+.act-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:0 0 8px}
+.act-txt{flex:1}
+.act-txt b{font-size:12px;font-weight:600}
+.act-txt p{font-size:11px;color:var(--text-2);margin-top:2px}
+.act-time{font-size:10px;color:var(--text-3);white-space:nowrap}
+.gauge-wrap{display:flex;align-items:center;gap:18px}
+.gauge{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 96px}
+.gauge::before{content:"";position:absolute;inset:9px;background:var(--surface);border-radius:50%}
+.gauge .gv{position:relative;text-align:center}
+.gauge .gv b{font-size:22px}
+.gauge .gv small{display:block;font-size:9px;color:var(--text-3)}
+
+/* ---------- Screen 2: Modeling workbench ---------- */
+.wb{display:flex;flex-direction:column;height:calc(100vh - 106px);min-height:620px}
+.wb-toolbar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;flex-wrap:wrap}
+.wb-toolbar .sep{width:1px;height:20px;background:var(--border);margin:0 3px}
+.zones{display:flex;gap:3px;background:var(--bg);padding:3px;border-radius:8px;margin-left:auto}
+.zone{padding:5px 11px;border-radius:6px;font-size:11px;font-weight:600;color:var(--text-2);cursor:pointer}
+.zone.on{background:var(--surface);color:var(--primary);box-shadow:var(--shadow)}
+.zone.on.prod{color:var(--success)}
+.wb-body{display:flex;flex:1;min-height:0;border:1px solid var(--border);border-top:none;border-radius:0 0 var(--radius) var(--radius);overflow:hidden;background:var(--surface)}
+.panel{background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.panel.left{width:214px;flex:0 0 214px;border-right:1px solid var(--border)}
+.panel.right{width:248px;flex:0 0 248px;border-left:1px solid var(--border)}
+.panel-h{padding:11px 13px;border-bottom:1px solid var(--border-2);font-size:11px;font-weight:700;color:var(--text-2);letter-spacing:.5px;display:flex;align-items:center;justify-content:space-between}
+.panel-b{padding:9px;overflow-y:auto;flex:1}
+.tree-group{font-size:10px;color:var(--text-3);font-weight:700;letter-spacing:.6px;padding:9px 6px 5px;display:flex;justify-content:space-between}
+.tree-item{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:6px;font-size:11.5px;cursor:pointer;color:var(--text)}
+.tree-item:hover{background:var(--bg)}
+.tree-item.sel{background:var(--primary-bg);color:var(--primary);font-weight:600}
+.tree-item .ic{width:14px;height:14px;opacity:.7}
+.tree-item .n{margin-left:auto;color:var(--text-3);font-size:10px}
+.mini-search{margin:2px 4px 8px;display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:6px 9px;color:var(--text-3)}
+.mini-search input{border:none;background:none;outline:none;font-size:11px;width:100%;font-family:inherit}
+.canvas{flex:1;position:relative;background-color:#FBFBFD;background-image:radial-gradient(#DDE3EC 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+.canvas-tools{position:absolute;top:12px;left:12px;display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px;box-shadow:var(--shadow)}
+.ctool{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--text-2);cursor:pointer}
+.ctool:hover{background:var(--primary-bg);color:var(--primary)}
+.canvas-legend{position:absolute;bottom:12px;left:12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:10px;box-shadow:var(--shadow);display:flex;gap:12px}
+.canvas-legend span{display:flex;align-items:center;gap:5px;color:var(--text-2)}
+.canvas-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.wb-bottom{height:150px;border-top:1px solid var(--border);display:flex;background:var(--surface)}
+.wb-bottom .btabs{width:112px;flex:0 0 112px;border-right:1px solid var(--border-2);padding-top:8px}
+.btab{padding:8px 12px;font-size:11px;color:var(--text-2);cursor:pointer;display:flex;gap:6px;align-items:center;border-left:2px solid transparent}
+.btab.on{color:var(--primary);border-left-color:var(--primary);background:var(--primary-bg);font-weight:600}
+.wb-bottom .bcontent{flex:1;padding:12px 14px;overflow-y:auto}
+.ai-msg{display:flex;gap:9px;margin-bottom:11px}
+.ai-av{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,var(--primary),#7C3AED);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;flex:0 0 24px}
+.ai-bubble{background:var(--bg);border:1px solid var(--border-2);border-radius:8px;padding:9px 12px;font-size:11px;line-height:1.6;max-width:90%}
+.ai-bubble b{color:var(--primary)}
+.ai-input{display:flex;gap:8px;margin-top:6px}
+.ai-input input{flex:1;border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-size:11px;outline:none;font-family:inherit}
+.ai-input input:focus{border-color:var(--primary)}
+.prop-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-2);font-size:11px}
+.prop-row:last-child{border:none}
+.prop-row .pk{color:var(--warn);font-size:10px}
+.prop-row .ty{color:var(--text-3);font-size:10px;margin-left:auto}
+.prop-sec-label{font-size:10px;color:var(--text-3);font-weight:700;letter-spacing:.5px;margin:10px 0 4px}
+
+/* ---------- Screen 3: CQ ---------- */
+.cq-wrap{display:grid;grid-template-columns:300px 1fr;gap:16px}
+.cq-item{padding:12px 14px;border-bottom:1px solid var(--border-2);cursor:pointer}
+.cq-item:hover{background:var(--surface-2)}
+.cq-item.on{background:var(--primary-bg);border-left:3px solid var(--primary)}
+.cq-item .q{font-size:12px;font-weight:600;line-height:1.5}
+.cq-item .meta{display:flex;align-items:center;gap:6px;margin-top:7px}
+.score-bar{height:6px;background:var(--bg);border-radius:4px;overflow:hidden;flex:1}
+.score-bar i{display:block;height:100%;border-radius:4px}
+.cq-detail .big-q{font-size:15px;font-weight:650;padding:16px 18px;background:linear-gradient(90deg,var(--primary-bg),transparent);border-radius:10px;margin-bottom:16px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:9px 14px;font-size:12px}
+.kv .k{color:var(--text-2)}
+.step{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--border-2);font-size:11.5px}
+.step .sn{width:20px;height:20px;border-radius:50%;background:var(--success-bg);color:var(--success);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex:0 0 20px}
+.step.miss .sn{background:var(--danger-bg);color:var(--danger)}
+
+/* ---------- Screen 4: Validate & publish ---------- */
+.gates{grid-template-columns:repeat(3,1fr)}
+.gate{padding:16px 18px}
+.gate .gh{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.gate .gn{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.gate .gt{font-size:13px;font-weight:650}
+.gate .gs{font-size:10px;color:var(--text-3)}
+.gate ul{list-style:none;font-size:11px;color:var(--text-2)}
+.gate li{padding:4px 0;display:flex;gap:7px;align-items:center}
+.zone-board{grid-template-columns:repeat(3,1fr)}
+.zcol{padding:0;overflow:hidden}
+.zcol .zh{padding:12px 15px;font-size:12px;font-weight:650;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border-2)}
+.zcard{margin:10px; padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.zcard b{font-size:12px}
+.zcard .zm{font-size:10px;color:var(--text-3);margin-top:5px;display:flex;gap:8px;flex-wrap:wrap}
+.diff-line{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;padding:3px 10px;border-radius:4px;white-space:pre-wrap}
+.diff-line.del{background:var(--danger-bg);color:#B91C1C}
+.diff-line.add{background:var(--success-bg);color:#15803D}
+.diff-line.ctx{color:var(--text-3)}
+
+/* ---------- Screen 5: Data mapping ---------- */
+.map-wrap{display:grid;grid-template-columns:230px 1fr;gap:16px}
+.src-item{padding:9px 12px;border-bottom:1px solid var(--border-2);display:flex;gap:9px;align-items:center;font-size:11.5px;cursor:pointer}
+.src-item.on{background:var(--primary-bg);color:var(--primary)}
+.src-ico{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;flex:0 0 22px}
+.map-canvas{padding:16px;min-height:300px}
+.map-row{display:grid;grid-template-columns:1fr 60px 1fr;align-items:center;gap:8px;margin-bottom:8px}
+.map-field{border:1px solid var(--border);border-radius:8px;padding:8px 11px;background:var(--surface-2);font-size:11px;display:flex;align-items:center;gap:7px}
+.map-field.tgt{background:var(--primary-bg);border-color:#C7D2FE}
+.map-arrow{text-align:center;color:var(--primary);font-size:15px}
+table.tbl{width:100%;border-collapse:collapse;font-size:11px}
+table.tbl th{text-align:left;padding:9px 12px;background:var(--surface-2);color:var(--text-2);font-weight:600;border-bottom:1px solid var(--border)}
+table.tbl td{padding:9px 12px;border-bottom:1px solid var(--border-2)}
+table.tbl tr:last-child td{border:none}
+
+/* ---------- Screen 6: Knowledge ---------- */
+.know-wrap{display:grid;grid-template-columns:1fr 380px;gap:16px}
+.chat{display:flex;flex-direction:column;height:440px}
+.chat-body{flex:1;overflow-y:auto;padding:16px}
+.msg{margin-bottom:16px;display:flex;gap:10px}
+.msg.user{flex-direction:row-reverse}
+.msg .mav{width:28px;height:28px;border-radius:8px;flex:0 0 28px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff}
+.msg.user .mav{background:#94A3B8}
+.msg.ai .mav{background:linear-gradient(135deg,var(--teal),var(--primary))}
+.msg .mb{max-width:82%;background:var(--bg);border:1px solid var(--border-2);border-radius:10px;padding:10px 13px;font-size:11.5px;line-height:1.7}
+.msg.user .mb{background:var(--primary);color:#fff;border:none}
+.cite{display:inline-flex;align-items:center;gap:3px;background:var(--teal-bg);color:var(--teal);border-radius:5px;padding:1px 6px;font-size:10px;margin:0 2px}
+.know-stat{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.ks{padding:12px;border:1px solid var(--border);border-radius:9px}
+.ks .n{font-size:19px;font-weight:700}
+.ks .l{font-size:10px;color:var(--text-2);margin-top:2px}
+
+/* ---------- Screen 7: Agent & Action ---------- */
+.agent-grid{grid-template-columns:repeat(2,1fr)}
+.exec-row{display:grid;grid-template-columns:150px 1fr 90px 80px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border-2);font-size:11px}
+.oid{font-family:ui-monospace,monospace;font-size:10px;color:var(--text-2)}
+.mcp-item{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-2);font-size:11.5px}
+.mcp-item:last-child{border:none}
+
+/* ---------- Screen 8: Assembly ---------- */
+.asm-wrap{display:grid;grid-template-columns:1fr 340px;gap:16px}
+.layer{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid var(--border);border-radius:10px;margin-bottom:10px;background:var(--surface)}
+.layer .lno{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex:0 0 26px}
+.layer .lt{font-size:12px;font-weight:650}
+.layer .ld{font-size:10.5px;color:var(--text-2);margin-top:2px}
+.layer .lchk{margin-left:auto}
+.asm-plus{text-align:center;color:var(--text-3);font-size:16px;margin:-4px 0}
+.result-box{background:#0F172A;color:#A5F3FC;border-radius:10px;padding:14px;font-family:ui-monospace,monospace;font-size:10.5px;line-height:1.7}
+.result-box .g{color:#4ADE80}.result-box .y{color:#FDE047}
+
+/* design system */
+.ds-grid{grid-template-columns:repeat(2,1fr)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:74px;height:56px;border-radius:9px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:9px;font-weight:600}
+.type-sample{display:flex;flex-direction:column;gap:6px}
+.type-sample div{border-bottom:1px solid var(--border-2);padding-bottom:6px}
+.note{background:var(--info-bg);border:1px solid #BFDBFE;border-radius:9px;padding:12px 14px;font-size:11.5px;color:#1E40AF;line-height:1.7}
+.note b{display:block;margin-bottom:4px}
+.foot{padding:22px;text-align:center;color:var(--text-3);font-size:10px;border-top:1px solid var(--border);margin-top:24px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">Ω</div>
+      <div><b>Ontology Studio</b><small>端到端本体建模平台</small></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-label">总览</div>
+      <button class="nav-item active" data-s="dash"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>工作台首页</button>
+      <button class="nav-item" data-s="ds"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>设计系统 / 规范</button>
+
+      <div class="nav-label">四大中心</div>
+      <button class="nav-item" data-s="model"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8 8l3 7M16 8l-3 7M9 6h6"/></svg>业务建模与应用中心</button>
+      <button class="nav-item" data-s="data"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>语义治理与数据中心</button>
+      <button class="nav-item" data-s="know"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>知识中心</button>
+      <button class="nav-item" data-s="agent"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="12" rx="3"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/><path d="M12 8V4M9 4h6"/></svg>Agent 与行动中心</button>
+
+      <div class="nav-label">建模工作台</div>
+      <button class="nav-item" data-s="model"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg>本体画布 <span class="badge">核心</span></button>
+      <button class="nav-item" data-s="asm"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><path d="M10 6.5h4M6.5 10v4M17.5 10v4M10 17.5h4"/></svg>应用装配中心</button>
+      <button class="nav-item" data-s="cq"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.3-1.5 2.5M12 17h.01"/></svg>CQ 覆盖度</button>
+      <button class="nav-item" data-s="valid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>校验与发布</button>
+
+      <div class="nav-label">治理</div>
+      <button class="nav-item" data-s="valid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>权限与审计</button>
+      <button class="nav-item" data-s="ds"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V3h4v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1z"/></svg>系统设置</button>
+    </nav>
+    <div class="side-foot">
+      <div class="env"><span class="dot"></span>私有化环境 · 内网</div>
+      <div>v1.0.0 · 数据不出内网</div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">Ontology Studio&nbsp; / &nbsp;<b id="crumbCur">工作台首页</b></div>
+      <div class="top-search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input placeholder="搜索本体、对象、CQ、文档…"></div>
+      <div class="top-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="rd"></span></div>
+      <div class="avatar">本</div>
+    </header>
+
+    <div class="content">
+
+      <!-- ===== SCREEN: DASHBOARD ===== -->
+      <section class="screen active" id="s-dash">
+        <div class="page-head">
+          <div><h1>工作台首页</h1><p>供应链协同领域 · 本体资产总览与快捷入口</p></div>
+          <div class="actions"><button class="btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>新建本体</button><button class="btn primary">进入建模工作台</button></div>
+        </div>
+        <div class="grid stat-grid">
+          <div class="card stat"><div class="lbl">本体空间</div><div class="num">12</div><div class="delta">↑ 2 本月新增</div></div>
+          <div class="card stat"><div class="lbl">对象类型</div><div class="num">386</div><div class="delta">目标 ≥ 2,000</div></div>
+          <div class="card stat"><div class="lbl">实例数</div><div class="num">1.2亿</div><div class="delta">关系 5.6 亿</div></div>
+          <div class="card stat"><div class="lbl">CQ 覆盖度</div><div class="num" style="color:var(--primary)">86%</div><div class="delta">↑ 4% 较上周</div></div>
+          <div class="card stat"><div class="lbl">待办审批</div><div class="num" style="color:var(--warn)">7</div><div class="delta warn">2 项破坏性变更</div></div>
+        </div>
+
+        <div class="sec-title" style="margin-top:24px">四大中心 · 快捷入口</div>
+        <div class="grid center-grid">
+          <div class="card center-card" onclick="go('model')">
+            <div class="cico" style="background:var(--primary-bg);color:var(--primary)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg></div>
+            <h4>业务建模与应用中心</h4>
+            <p>需求探索 → 业务本体 → 四层装配 → 对话开发 → 导出交付。本体直接驱动应用生成。</p>
+            <div class="arrow">→</div>
+            <div class="flow"><span>建模蓝图</span><span>对象模型</span><span>UI 模型</span><span>开发包导出</span></div>
+          </div>
+          <div class="card center-card" onclick="go('data')">
+            <div class="cico" style="background:var(--teal-bg);color:var(--teal)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div>
+            <h4>语义治理与数据中心</h4>
+            <p>数据库资源 → 数据本体 → 数据映射 → 指标分析 → 场景洞察，全程可追溯、只读边界。</p>
+            <div class="arrow">→</div>
+            <div class="flow"><span>数据源</span><span>字段映射</span><span>指标模型</span><span>血缘</span></div>
+          </div>
+          <div class="card center-card" onclick="go('know')">
+            <div class="cico" style="background:var(--warn-bg);color:var(--warn)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+            <h4>知识中心</h4>
+            <p>文档萃取 → 知识本体 → RAG 知识库 → 知识问答，回答附来源、可核验、可追溯。</p>
+            <div class="arrow">→</div>
+            <div class="flow"><span>文档库</span><span>知识图谱</span><span>GraphRAG</span><span>问答</span></div>
+          </div>
+          <div class="card center-card" onclick="go('agent')">
+            <div class="cico" style="background:var(--danger-bg);color:var(--danger)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="12" rx="3"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/><path d="M12 8V4M9 4h6"/></svg></div>
+            <h4>Agent 与行动中心</h4>
+            <p>本体作为世界模型，双 MCP 工具契约，Action 执行中心 + 幂等 + 审计对账。</p>
+            <div class="arrow">→</div>
+            <div class="flow"><span>世界模型</span><span>建模 MCP</span><span>业务 MCP</span><span>执行中心</span></div>
+          </div>
+        </div>
+
+        <div class="grid two-col" style="margin-top:20px">
+          <div class="card">
+            <div class="card-h"><h3>最近活动</h3><span class="sub">查看全部</span></div>
+            <div class="card-b" style="padding:6px 18px">
+              <div class="act-item"><span class="act-dot" style="background:var(--success)"></span><div class="act-txt"><b>本体 v2.4 已发布至生产区</b><p>供应链协同本体 · 新增 3 个对象类型、7 条链接类型</p></div><span class="act-time">10 分钟前</span></div>
+              <div class="act-item"><span class="act-dot" style="background:var(--warn)"></span><div class="act-txt"><b>破坏性变更待审批</b><p>对象类型「合同」删除属性 status_code · 影响 4 个下游应用</p></div><span class="act-time">1 小时前</span></div>
+              <div class="act-item"><span class="act-dot" style="background:var(--info)"></span><div class="act-txt"><b>AI 辅助建模生成候选模型</b><p>依据《采购管理办法》抽取 12 个候选对象，待人工确认</p></div><span class="act-time">3 小时前</span></div>
+              <div class="act-item"><span class="act-dot" style="background:var(--teal)"></span><div class="act-txt"><b>数据映射增量刷新完成</b><p>ERP 合同主数据 · 新增 2,341 条对象实例</p></div><span class="act-time">昨天 18:20</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>语义健康度</h3><span class="sub">实时</span></div>
+            <div class="card-b">
+              <div class="gauge-wrap">
+                <div class="gauge" style="background:conic-gradient(var(--primary) 0 86%, var(--border) 86% 100%)"><div class="gv"><b>86%</b><small>CQ 覆盖</small></div></div>
+                <div style="font-size:11px;line-height:1.9;color:var(--text-2)">
+                  <div>一致性校验 <span class="tag g" style="float:right">通过</span></div>
+                  <div>反模式 <b style="color:var(--warn)">3</b> 项</div>
+                  <div>语义漂移 <span class="tag g" style="float:right">正常</span></div>
+                  <div>溯源率 <b style="color:var(--teal)">94%</b></div>
+                </div>
+              </div>
+              <div class="note" style="margin-top:14px"><b>治理提示</b>CQ「违约合同有哪些？」当前仅覆盖 62%，建议补充「合同-违约记录-处理状态」关系链。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SCREEN: DESIGN SYSTEM ===== -->
+      <section class="screen" id="s-ds">
+        <div class="page-head"><div><h1>UI/UE 设计规范</h1><p>基于 Vue 3 + Element Plus 企业控制台风格 · 私有化内网 · 设计令牌与组件约定</p></div></div>
+        <div class="grid ds-grid">
+          <div class="card"><div class="card-h"><h3>品牌色板</h3><span class="sub">Design Tokens</span></div><div class="card-b">
+            <div class="swatches">
+              <div class="sw" style="background:#4F46E5;color:#fff">主色 Indigo</div>
+              <div class="sw" style="background:#0D9488;color:#fff">语义 Teal</div>
+              <div class="sw" style="background:#16A34A;color:#fff">成功</div>
+              <div class="sw" style="background:#D97706;color:#fff">警告</div>
+              <div class="sw" style="background:#DC2626;color:#fff">危险</div>
+              <div class="sw" style="background:#2563EB;color:#fff">信息</div>
+              <div class="sw" style="background:#1E293B;color:#fff">正文</div>
+              <div class="sw" style="background:#F4F6FA;border:1px solid #E3E8F0">背景</div>
+            </div>
+            <div class="note" style="margin-top:14px"><b>三区状态色约定</b>Candidate 候选区 = 主色/灰（不可信）；Review 评审区 = 警告橙（待签核）；Production 生产区 = 成功绿（冻结只读）。</div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3>字体层级</h3><span class="sub">Typography</span></div><div class="card-b type-sample">
+            <div><b style="font-size:21px">页面标题 21px / 700</b></div>
+            <div><b style="font-size:15px">区块标题 15px / 650</b></div>
+            <div><b style="font-size:13px">正文 13px / 400</b> — 本体对象、属性、关系名称</div>
+            <div style="color:var(--text-2)">辅助文字 11px / 400 — 说明、元数据、时间戳</div>
+            <div style="font-family:ui-monospace,monospace;color:var(--primary)">monospace — API 名称 / operation_id / RDF 前缀</div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3>导航与信息架构</h3><span class="sub">IA</span></div><div class="card-b" style="font-size:11.5px;line-height:2">
+            <b>顶部栏</b>：面包屑 · 全局搜索 · 通知 · 用户（环境标识常驻）<br>
+            <b>左侧栏</b>：总览 → 四大中心 → 建模工作台 → 治理<br>
+            <b>建模工作台</b>：三栏布局（对象树 / 画布 / 属性面板）+ 底部工作台（AI 助手 / 校验 / CQ）<br>
+            <b>交互原则</b>：AI 产物只进候选区；破坏性变更强提示；所有操作可审计
+          </div></div>
+          <div class="card"><div class="card-h"><h3>核心组件</h3><span class="sub">Components</span></div><div class="card-b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="btn primary">主按钮</button><button class="btn">次按钮</button><button class="btn sm">小按钮</button>
+            <span class="tag g">通过</span><span class="tag o">待审</span><span class="tag r">破坏性</span><span class="tag p">对象类型</span><span class="tag t">已发布</span>
+            <div style="width:100%;margin-top:8px"><div class="score-bar" style="height:8px"><i style="width:72%;background:var(--primary)"></i></div></div>
+          </div></div>
+        </div>
+        <div class="note" style="margin-top:16px"><b>UE 关键约定（来自方案）</b>① 三区隔离必须视觉可区分；② AI 生成内容统一带「候选」标识与置信度；③ 来源引用可点击溯源；④ 画布节点=真实业务对象，非文档片段；⑤ 长任务显示检查点/进度与暂停恢复。</div>
+      </section>
+
+      <!-- ===== SCREEN 2: MODELING WORKBENCH ===== -->
+      <section class="screen" id="s-model">
+        <div class="page-head" style="margin-bottom:14px">
+          <div><h1>本体建模工作台</h1><p>供应链协同本体 / 领域模型 v2.4 · 控制平面</p></div>
+          <div class="actions"><button class="btn" onclick="go('valid')">三道校验</button><button class="btn" onclick="go('cq')">CQ 覆盖度 86%</button><button class="btn primary" onclick="go('valid')">发布到生产区</button></div>
+        </div>
+        <div class="wb">
+          <div class="wb-toolbar">
+            <button class="btn sm primary">+ 对象类型</button>
+            <button class="btn sm">+ 链接</button>
+            <button class="btn sm">+ 接口</button>
+            <button class="btn sm">+ 操作</button>
+            <span class="sep"></span>
+            <button class="btn sm ghost" style="color:var(--primary)">✦ AI 辅助建模</button>
+            <button class="btn sm ghost">导入 / 导出</button>
+            <div class="zones"><span class="zone">候选区</span><span class="zone">评审区</span><span class="zone on prod">● 生产区 v2.4</span></div>
+          </div>
+          <div class="wb-body">
+            <!-- left tree -->
+            <div class="panel left">
+              <div class="panel-h">模型资源 <span style="color:var(--primary)">＋</span></div>
+              <div class="panel-b">
+                <div class="mini-search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input placeholder="搜索对象类型…"></div>
+                <div class="tree-group"><span>对象类型</span><span>186</span></div>
+                <div class="tree-item sel"><span class="ic" style="color:var(--primary)">▣</span>合同 <span class="n">28</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--primary)">▣</span>供应商 <span class="n">15</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--primary)">▣</span>采购订单 <span class="n">22</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--primary)">▣</span>物料 <span class="n">31</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--primary)">▣</span>交付记录 <span class="n">12</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--primary)">▣</span>违约事件 <span class="n">9</span></div>
+                <div class="tree-group"><span>链接类型</span><span>47</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--teal)">↔</span>supplies</div>
+                <div class="tree-item"><span class="ic" style="color:var(--teal)">↔</span>contracts_with</div>
+                <div class="tree-item"><span class="ic" style="color:var(--teal)">↔</span>has_breach</div>
+                <div class="tree-group"><span>接口 / 函数 / 操作</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--warn)">◇</span>可评审实体 <span class="n">接口</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--info)">ƒ</span>calcSLA <span class="n">函数</span></div>
+                <div class="tree-item"><span class="ic" style="color:var(--danger)">⚡</span>更改工单优先级 <span class="n">操作</span></div>
+              </div>
+            </div>
+            <!-- canvas -->
+            <div class="canvas">
+              <div class="canvas-tools">
+                <div class="ctool" title="选择">↖</div><div class="ctool" title="平移">✋</div>
+                <div class="ctool" title="自动布局">⤢</div><div class="ctool" title="放大">＋</div><div class="ctool" title="缩小">－</div>
+                <div class="ctool" title="适配画布">⊡</div>
+              </div>
+              <svg width="100%" height="100%" viewBox="0 0 720 470" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                  <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#94A3B8"/></marker>
+                </defs>
+                <!-- edges -->
+                <path d="M215 120 C300 120 300 80 370 80" stroke="#94A3B8" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+                <text x="270" y="94" font-size="9" fill="#64748B">contracts_with</text>
+                <path d="M215 150 C300 150 320 200 370 205" stroke="#94A3B8" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+                <text x="262" y="188" font-size="9" fill="#64748B">places</text>
+                <path d="M505 95 C560 95 560 75 600 75" stroke="#94A3B8" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+                <text x="525" y="82" font-size="9" fill="#64748B">supplies</text>
+                <path d="M505 215 C560 215 570 270 600 275" stroke="#DC2626" stroke-width="1.8" fill="none" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+                <text x="528" y="258" font-size="9" fill="#DC2626">has_breach</text>
+                <path d="M215 95 C160 95 150 200 150 290" stroke="#94A3B8" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+                <text x="152" y="215" font-size="9" fill="#64748B">governed_by</text>
+                <!-- node: 合同 selected -->
+                <g>
+                  <rect x="55" y="100" width="160" height="72" rx="9" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+                  <rect x="55" y="100" width="160" height="24" rx="9" fill="#4F46E5"/>
+                  <text x="66" y="116" font-size="11" fill="#fff" font-weight="700">▣ 合同 (Contract)</text>
+                  <text x="66" y="140" font-size="9.5" fill="#334155">PK contract_id : string</text>
+                  <text x="66" y="153" font-size="9.5" fill="#334155">status : enum · amount : decimal</text>
+                  <text x="66" y="166" font-size="9.5" fill="#94A3B8">sign_date · supplier_fk</text>
+                </g>
+                <!-- node: 供应商 -->
+                <g>
+                  <rect x="370" y="55" width="135" height="62" rx="9" fill="#fff" stroke="#C7D2FE" stroke-width="1.5"/>
+                  <rect x="370" y="55" width="135" height="22" rx="9" fill="#6366F1"/>
+                  <text x="380" y="70" font-size="10.5" fill="#fff" font-weight="700">▣ 供应商</text>
+                  <text x="380" y="92" font-size="9" fill="#334155">PK supplier_id</text>
+                  <text x="380" y="104" font-size="9" fill="#94A3B8">name · credit_rating</text>
+                </g>
+                <!-- node: 采购订单 -->
+                <g>
+                  <rect x="370" y="185" width="135" height="62" rx="9" fill="#fff" stroke="#C7D2FE" stroke-width="1.5"/>
+                  <rect x="370" y="185" width="135" height="22" rx="9" fill="#6366F1"/>
+                  <text x="380" y="200" font-size="10.5" fill="#fff" font-weight="700">▣ 采购订单</text>
+                  <text x="380" y="222" font-size="9" fill="#334155">PK order_id</text>
+                  <text x="380" y="234" font-size="9" fill="#94A3B8">qty · delivery_date</text>
+                </g>
+                <!-- node: 物料 -->
+                <g>
+                  <rect x="600" y="50" width="105" height="50" rx="9" fill="#fff" stroke="#C7D2FE" stroke-width="1.5"/>
+                  <rect x="600" y="50" width="105" height="20" rx="9" fill="#818CF8"/>
+                  <text x="609" y="64" font-size="10" fill="#fff" font-weight="700">▣ 物料</text>
+                  <text x="609" y="84" font-size="9" fill="#334155">PK material_id</text>
+                </g>
+                <!-- node: 违约事件 -->
+                <g>
+                  <rect x="600" y="255" width="105" height="50" rx="9" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5"/>
+                  <rect x="600" y="255" width="105" height="20" rx="9" fill="#DC2626"/>
+                  <text x="609" y="269" font-size="10" fill="#fff" font-weight="700">▣ 违约事件</text>
+                  <text x="609" y="289" font-size="9" fill="#334155">PK breach_id</text>
+                </g>
+                <!-- node: 制度 -->
+                <g>
+                  <rect x="55" y="290" width="120" height="46" rx="9" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+                  <text x="65" y="310" font-size="10" fill="#92400E" font-weight="700">▤ 采购管理办法</text>
+                  <text x="65" y="324" font-size="9" fill="#B45309">文档 · 规则来源</text>
+                </g>
+                <!-- AI candidate ghost node -->
+                <g opacity="0.75">
+                  <rect x="370" y="330" width="135" height="48" rx="9" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5" stroke-dasharray="4 3"/>
+                  <text x="380" y="350" font-size="10" fill="#0D9488" font-weight="700">✦ 付款条件 (候选)</text>
+                  <text x="380" y="365" font-size="9" fill="#0D9488">置信度 0.86 · 待确认</text>
+                </g>
+              </svg>
+              <div class="canvas-legend"><span><i style="background:#4F46E5"></i>对象类型</span><span><i style="background:#DC2626"></i>关系</span><span><i style="background:#0D9488"></i>AI 候选</span><span><i style="background:#FCD34D"></i>文档来源</span></div>
+            </div>
+            <!-- right props -->
+            <div class="panel right">
+              <div class="panel-h">属性面板 <span class="tag p">对象类型</span></div>
+              <div class="panel-b">
+                <div style="font-size:13px;font-weight:700;margin-bottom:2px">合同</div>
+                <div style="font-size:10px;color:var(--text-3);font-family:monospace;margin-bottom:8px">Contract · contract</div>
+                <div class="prop-sec-label">属性 (Properties)</div>
+                <div class="prop-row"><span class="pk">◆ PK</span> contract_id <span class="ty">string</span></div>
+                <div class="prop-row">title <span class="ty">string</span></div>
+                <div class="prop-row">amount <span class="ty">decimal</span></div>
+                <div class="prop-row">status <span class="ty">enum(5)</span></div>
+                <div class="prop-row">sign_date <span class="ty">date</span></div>
+                <div class="prop-sec-label">共享属性 (Shared)</div>
+                <div class="prop-row" style="color:var(--teal)">↗ effective_period <span class="ty">共享</span></div>
+                <div class="prop-sec-label">链接 (Links)</div>
+                <div class="prop-row"><span style="color:var(--teal)">↔</span> contracts_with → 供应商 <span class="ty">1:N</span></div>
+                <div class="prop-row"><span style="color:var(--teal)">↔</span> has_breach → 违约事件 <span class="ty">1:N</span></div>
+                <div class="prop-sec-label">约束 (SHACL / OWL)</div>
+                <div class="prop-row">amount <span class="ty">min 0</span></div>
+                <div class="prop-row">status <span class="ty">required</span></div>
+                <div class="prop-row">∅ disjoint</div>
+                <button class="btn sm" style="width:100%;margin-top:12px;justify-content:center">编辑 Schema</button>
+              </div>
+            </div>
+          </div>
+          <!-- bottom workbench -->
+          <div class="wb-bottom">
+            <div class="btabs">
+              <div class="btab on">✦ AI 助手</div>
+              <div class="btab">✓ 校验结果 <span class="tag o" style="margin-left:2px">2</span></div>
+              <div class="btab">◉ CQ</div>
+              <div class="btab">⟳ 版本</div>
+            </div>
+            <div class="bcontent">
+              <div class="ai-msg"><div class="ai-av">✦</div><div class="ai-bubble">检测到「合同」与「采购管理办法」存在 <b>governed_by</b> 规则来源关系。依据文档第 3.2 节，建议新增对象类型 <b>付款条件</b>（属性：账期、比例、触发条件），是否纳入候选区？ <span class="tag t" style="margin-left:6px">置信度 0.86</span></div></div>
+              <div class="ai-msg" style="margin-bottom:6px"><div class="ai-bubble" style="background:var(--primary-bg);border-color:#C7D2FE">已生成候选节点（画布中虚线绿色）。<b>[纳入候选区]</b> &nbsp; <b>[忽略]</b> &nbsp; <b>[查看原文依据]</b></div><div style="width:24px"></div></div>
+              <div class="ai-input"><input placeholder="向 AI 提问：例如「为合同补充付款相关属性」…"><button class="btn primary sm">发送</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SCREEN 3: CQ ===== -->
+      <section class="screen" id="s-cq">
+        <div class="page-head"><div><h1>CQ 能力问题与覆盖度</h1><p>先写"本体要回答什么问题"，再倒推类、关系与公理 · CQ 同时是验收测试集</p></div>
+          <div class="actions"><button class="btn">✦ AI 生成 CQ</button><button class="btn primary">+ 新增 CQ</button></div></div>
+        <div class="cq-wrap">
+          <div class="card">
+            <div class="card-h"><h3>能力问题清单</h3><span class="sub">18 条 · 4 类</span></div>
+            <div style="max-height:560px;overflow-y:auto">
+              <div class="cq-item on"><div class="q">违约合同有哪些？分别由谁负责？</div><div class="meta"><span class="tag o">多跳关系</span><div class="score-bar"><i style="width:62%;background:var(--warn)"></i></div><b style="font-size:10px;color:var(--warn)">62%</b></div></div>
+              <div class="cq-item"><div class="q">某供应商近一年履约金额合计？</div><div class="meta"><span class="tag b">聚合指标</span><div class="score-bar"><i style="width:95%;background:var(--success)"></i></div><b style="font-size:10px;color:var(--success)">95%</b></div></div>
+              <div class="cq-item"><div class="q">合同 GL-2024-001 的状态是什么？</div><div class="meta"><span class="tag p">单跳事实</span><div class="score-bar"><i style="width:100%;background:var(--success)"></i></div><b style="font-size:10px;color:var(--success)">100%</b></div></div>
+              <div class="cq-item"><div class="q">账期超过 90 天的合同是否被禁止？</div><div class="meta"><span class="tag t">约束校验</span><div class="score-bar"><i style="width:78%;background:var(--warn)"></i></div><b style="font-size:10px;color:var(--warn)">78%</b></div></div>
+              <div class="cq-item"><div class="q">哪些物料存在多家供应商？</div><div class="meta"><span class="tag b">聚合指标</span><div class="score-bar"><i style="width:88%;background:var(--success)"></i></div><b style="font-size:10px;color:var(--success)">88%</b></div></div>
+              <div class="cq-item"><div class="q">已归档合同能否修改金额？</div><div class="meta"><span class="tag t">约束校验</span><div class="score-bar"><i style="width:40%;background:var(--danger)"></i></div><b style="font-size:10px;color:var(--danger)">40%</b></div></div>
+            </div>
+          </div>
+          <div class="card cq-detail">
+            <div class="card-h"><h3>CQ 详情 · 覆盖分析</h3><span class="tag o">覆盖不足</span></div>
+            <div class="card-b">
+              <div class="big-q">Q：违约合同有哪些？分别由谁负责？</div>
+              <div class="kv">
+                <div class="k">CQ 类型</div><div>多跳关系（3 跳）</div>
+                <div class="k">对应 SPARQL</div><div style="font-family:monospace;font-size:10px;color:var(--primary)">?c has_breach ?b . ?c contracts_with ?s</div>
+                <div class="k">当前覆盖度</div><div><b style="color:var(--warn);font-size:15px">62%</b> · 缺口：责任人关系缺失</div>
+                <div class="k">关联对象</div><div><span class="tag p">合同</span> <span class="tag p">违约事件</span> <span class="tag p">供应商</span></div>
+                <div class="k">来源需求</div><div>《采购管理办法》3.2 / 供应商管理办法 5.1</div>
+              </div>
+              <div class="sec-title" style="margin-top:20px">覆盖路径检查</div>
+              <div class="step"><div class="sn">✓</div><div><b>合同 → 违约事件</b> 关系已建模（has_breach），实例 1,204 条</div></div>
+              <div class="step"><div class="sn">✓</div><div><b>合同 → 供应商</b> 关系已建模（contracts_with）</div></div>
+              <div class="step miss"><div class="sn">✕</div><div><b>违约事件 → 责任人</b> 关系缺失，CQ 无法回答"谁负责" → <span style="color:var(--primary);cursor:pointer">[生成建模建议]</span></div></div>
+              <div class="note" style="margin-top:14px"><b>AI 建议</b>新增对象类型「责任人」并建立 <span style="font-family:monospace">has_owner</span> 关系（违约事件 → 责任人），参考文档《供应商管理办法》5.1。预计覆盖度提升至 94%。</div>
+              <button class="btn primary sm" style="margin-top:12px">采纳建议 → 生成候选模型</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SCREEN 4: VALIDATE & PUBLISH ===== -->
+      <section class="screen" id="s-valid">
+        <div class="page-head"><div><h1>校验与发布中心</h1><p>三道串行校验闸 + 三区隔离 + 版本 diff · 破坏性变更强制审批</p></div>
+          <div class="actions"><button class="btn">重新校验</button><button class="btn primary">提交发布审批</button></div></div>
+        <div class="grid gates">
+          <div class="card gate"><div class="gh"><div class="gn" style="background:var(--info-bg);color:var(--info)">1</div><div><div class="gt">语法闸</div><div class="gs">RDFLib / Apache Jena</div></div><span class="tag g" style="margin-left:auto">通过</span></div>
+            <ul><li><span style="color:var(--success)">✓</span> Turtle 序列化合法</li><li><span style="color:var(--success)">✓</span> 命名空间闭合</li><li><span style="color:var(--success)">✓</span> 前缀无冲突</li><li style="color:var(--text-3)">耗时 1.2s</li></ul></div>
+          <div class="card gate"><div class="gh"><div class="gn" style="background:var(--warn-bg);color:var(--warn)">2</div><div><div class="gt">结构闸</div><div class="gs">SHACL · pySHACL</div></div><span class="tag o" style="margin-left:auto">2 警告</span></div>
+            <ul><li><span style="color:var(--success)">✓</span> 必填属性完整</li><li><span style="color:var(--warn)">⚠</span> 2 个对象缺少逆属性</li><li><span style="color:var(--warn)">⚠</span> 1 处枚举值域未约束</li><li style="color:var(--text-3)">耗时 8.4s</li></ul></div>
+          <div class="card gate"><div class="gh"><div class="gn" style="background:var(--danger-bg);color:var(--danger)">3</div><div><div class="gt">逻辑闸</div><div class="gs">HermiT / Pellet · OWL 2 DL</div></div><span class="tag r" style="margin-left:auto">1 阻断</span></div>
+            <ul><li><span style="color:var(--success)">✓</span> 无不可满足类</li><li><span style="color:var(--danger)">✕</span> disjoint 冲突：状态枚举重叠</li><li><span style="color:var(--success)">✓</span> 无循环继承</li><li style="color:var(--text-3)">耗时 21s</li></ul></div>
+        </div>
+
+        <div class="sec-title" style="margin-top:24px">三区隔离看板</div>
+        <div class="grid zone-board">
+          <div class="card zcol"><div class="zh" style="background:var(--primary-bg);color:var(--primary)">◐ 候选区 Candidate <span class="tag p" style="margin-left:auto">3</span></div>
+            <div class="zcard"><b>付款条件 (PaymentTerm)</b><div class="zm"><span class="tag t">置信度 0.86</span><span>AI 生成</span></div><div style="font-size:10px;color:var(--text-2);margin-top:6px">来源：采购管理办法 3.2</div></div>
+            <div class="zcard"><b>责任人 (Owner)</b><div class="zm"><span class="tag t">置信度 0.79</span><span>CQ 驱动</span></div></div>
+          </div>
+          <div class="card zcol"><div class="zh" style="background:var(--warn-bg);color:var(--warn)">◑ 评审区 Review <span class="tag o" style="margin-left:auto">2</span></div>
+            <div class="zcard"><b>合同 v2.4 变更集</b><div class="zm"><span class="tag o">待专家签核</span><span>12 项变更</span></div><div style="font-size:10px;color:var(--text-2);margin-top:6px">评审人：领域专家 / 本体工程师</div></div>
+            <div class="zcard"><b>has_owner 关系</b><div class="zm"><span class="tag o">待评审</span></div></div>
+          </div>
+          <div class="card zcol"><div class="zh" style="background:var(--success-bg);color:var(--success)">● 生产区 Production <span class="tag g" style="margin-left:auto">v2.3</span></div>
+            <div class="zcard"><b>供应链协同本体 v2.3</b><div class="zm"><span class="tag g">冻结只读</span><span>2026-11-20 发布</span></div><div style="font-size:10px;color:var(--text-2);margin-top:6px">变更走 PR · 支持回滚任意版本</div></div>
+          </div>
+        </div>
+
+        <div class="grid two-col" style="margin-top:20px">
+          <div class="card"><div class="card-h"><h3>版本 Diff · v2.3 → v2.4</h3><span class="tag r">1 破坏性变更</span></div><div class="card-b" style="font-family:ui-monospace,monospace">
+            <div class="diff-line ctx">  objectType Contract {</div>
+            <div class="diff-line del">-   property status_code : string   [删除]</div>
+            <div class="diff-line add">+   property status : enum(5)        [新增]</div>
+            <div class="diff-line add">+   link has_breach → BreachEvent     [新增]</div>
+            <div class="diff-line ctx">  }</div>
+            <div class="note" style="margin-top:10px;font-family:var(--font)"><b>影响面评估</b>删除 status_code 影响 4 个下游应用、2 个 MCP 工具。必须走破坏性变更审批，发布前跑 CQ 回归（18 条）+ Agent 回归。</div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3>发布前检查</h3><span class="sub">门禁 G1–G5</span></div><div class="card-b" style="font-size:11.5px;line-height:2.1">
+            <div><span style="color:var(--success)">✓</span> G1 质量边界检查</div>
+            <div><span style="color:var(--success)">✓</span> G2 语法与结构校验</div>
+            <div><span style="color:var(--danger)">✕</span> G3 Schema 冻结（逻辑闸未过）</div>
+            <div><span style="color:var(--text-3)">○</span> G4 CQ 回归（18/18）</div>
+            <div><span style="color:var(--text-3)">○</span> G5 发布审批</div>
+            <div class="note" style="margin-top:10px"><b>阻断原因</b>逻辑闸存在 disjoint 冲突「状态枚举重叠」，请返回建模工作台修复后重新校验。</div>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- ===== SCREEN 5: DATA MAPPING ===== -->
+      <section class="screen" id="s-data">
+        <div class="page-head"><div><h1>语义治理与数据中心 · 数据映射</h1><p>数据库只读探查 → 字段映射 → 对象构建 · 物化/虚拟双路线 · 血缘可追溯</p></div>
+          <div class="actions"><button class="btn">+ 数据源</button><button class="btn primary">运行映射</button></div></div>
+        <div class="map-wrap">
+          <div class="card"><div class="card-h"><h3>数据源</h3><span class="tag g" style="font-size:9px">只读</span></div>
+            <div class="src-item on"><div class="src-ico" style="background:var(--info-bg);color:var(--info)">DB</div><div><b style="font-size:11px">ERP 生产库</b><div style="font-size:9.5px;color:var(--text-3)">PostgreSQL · 已连接</div></div></div>
+            <div class="src-item"><div class="src-ico" style="background:var(--warn-bg);color:var(--warn)">XLS</div><div><b style="font-size:11px">供应商名录.xlsx</b><div style="font-size:9.5px;color:var(--text-3)">文件 · 已解析</div></div></div>
+            <div class="src-item"><div class="src-ico" style="background:var(--teal-bg);color:var(--teal)">API</div><div><b style="font-size:11px">合同审批 API</b><div style="font-size:9.5px;color:var(--text-3)">REST · 待配置</div></div></div>
+            <div style="padding:12px;font-size:10px;color:var(--text-3);line-height:1.7">只读边界：仅探查表结构与元数据，不读业务数据、不写生产库。连接配置本地保存。</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card"><div class="card-h"><h3>字段映射 · t_contract → 合同</h3><span class="sub">物化路线 RML / 虚拟路线 Ontop</span></div>
+              <div class="map-canvas">
+                <div class="map-row"><div class="map-field"><span style="color:var(--info)">▦</span> contract_no <span style="margin-left:auto;color:var(--text-3);font-size:9px">varchar(32)</span></div><div class="map-arrow">→</div><div class="map-field tgt"><span class="pk" style="color:var(--warn)">◆PK</span> contract_id</div></div>
+                <div class="map-row"><div class="map-field"><span style="color:var(--info)">▦</span> contract_name</div><div class="map-arrow">→</div><div class="map-field tgt">title</div></div>
+                <div class="map-row"><div class="map-field"><span style="color:var(--info)">▦</span> total_amount</div><div class="map-arrow">→</div><div class="map-field tgt">amount</div></div>
+                <div class="map-row"><div class="map-field"><span style="color:var(--info)">▦</span> sign_dt</div><div class="map-arrow">→</div><div class="map-field tgt">sign_date</div></div>
+                <div class="map-row"><div class="map-field"><span style="color:var(--info)">▦</span> supplier_id <span style="margin-left:auto;font-size:9px;color:var(--text-3)">FK</span></div><div class="map-arrow">⇢</div><div class="map-field tgt" style="color:var(--teal)">↔ contracts_with → 供应商</div></div>
+                <div style="margin-top:10px;padding:9px 12px;background:var(--success-bg);border-radius:8px;font-size:11px;color:#15803D">✓ 映射一致性校验通过：主键唯一、外键闭环、每条关系可追溯到真实字段</div>
+              </div>
+            </div>
+            <div class="card"><div class="card-h"><h3>样例预览 · 构建结果</h3><span class="sub">前 5 条 · 血缘：ERP.t_contract</span></div>
+              <div style="padding:6px 12px 12px"><table class="tbl"><thead><tr><th>contract_id (PK)</th><th>title</th><th>amount</th><th>status</th><th>supplier</th><th>构建批次</th></tr></thead><tbody>
+                <tr><td style="font-family:monospace;color:var(--primary)">GL-2024-001</td><td>办公设备采购</td><td>¥ 128,000</td><td><span class="tag g">履行中</span></td><td>华远科技</td><td>B-0912</td></tr>
+                <tr><td style="font-family:monospace;color:var(--primary)">GL-2024-002</td><td>服务器扩容</td><td>¥ 560,000</td><td><span class="tag o">待审批</span></td><td>云启信息</td><td>B-0912</td></tr>
+                <tr><td style="font-family:monospace;color:var(--primary)">GL-2024-003</td><td>年度维保</td><td>¥ 89,500</td><td><span class="tag r">已违约</span></td><td>中联服务</td><td>B-0912</td></tr>
+              </tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SCREEN 6: KNOWLEDGE ===== -->
+      <section class="screen" id="s-know">
+        <div class="page-head"><div><h1>知识中心 · 知识问答</h1><p>文档萃取 → 知识本体 → GraphRAG · 回答严格限定知识库并附来源引用</p></div>
+          <div class="actions"><button class="btn">+ 上传文档</button><button class="btn primary">知识萃取</button></div></div>
+        <div class="grid know-stat" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+          <div class="ks"><div class="n">1,024</div><div class="l">知识文档</div></div>
+          <div class="ks"><div class="n">36,757</div><div class="l">规范实体（消解后）</div></div>
+          <div class="ks"><div class="n">94%</div><div class="l">来源溯源率</div></div>
+          <div class="ks"><div class="n">128</div><div class="l">社区摘要</div></div>
+        </div>
+        <div class="know-wrap">
+          <div class="card chat"><div class="card-h"><h3>✦ 知识问答（可核验）</h3><span class="tag t">GraphRAG</span></div>
+            <div class="chat-body">
+              <div class="msg user"><div class="mav">我</div><div class="mb">违约合同的处理流程是什么？</div></div>
+              <div class="msg ai"><div class="mav">✦</div><div class="mb">根据知识库，违约合同处理流程分为 <b>4 步</b>：<br>
+                ① <b>违约识别</b>：系统依据合同条款自动识别违约事件<span class="cite">来源①</span>；<br>
+                ② <b>责任认定</b>：由合同责任人牵头确认违约事实<span class="cite">来源②</span>；<br>
+                ③ <b>处置决策</b>：按《采购管理办法》3.2 选择索赔/变更/终止<span class="cite">来源①</span>；<br>
+                ④ <b>归档复盘</b>：结果写入违约事件对象并纳入季度分析<span class="cite">来源③</span>。<br>
+                <span style="color:var(--text-3);font-size:10px">— 答案仅基于当前知识库，点击角标查看原文依据</span></div></div>
+              <div class="msg user"><div class="mav">我</div><div class="mb">那 2024 年有几起违约？</div></div>
+              <div class="msg ai"><div class="mav">✦</div><div class="mb">当前知识库中我只能找到流程性描述，<b>没有统计到 2024 年违约事件的实例数据</b>，因此无法给出确切数字。<span style="color:var(--teal)">（一个说得出依据的"我不知道"，比流利的错误回答更有价值）</span><br><span style="color:var(--text-3);font-size:10px">建议：到「语义治理与数据中心」查询违约事件对象实例。</span></div></div>
+            </div>
+            <div style="padding:12px;border-top:1px solid var(--border-2);display:flex;gap:8px"><input style="flex:1;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:11px;outline:none;font-family:inherit" placeholder="基于知识库提问…"><button class="btn primary sm">提问</button></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card"><div class="card-h"><h3>知识来源引用</h3></div><div class="card-b" style="font-size:11px;line-height:1.9">
+              <div><span class="tag t">来源①</span> 《采购管理办法》v3 · 第 3.2 节 · p12</div>
+              <div><span class="tag t">来源②</span> 《供应商管理办法》· 5.1 责任认定</div>
+              <div><span class="tag t">来源③</span> 季度复盘模板 · 归档要求</div>
+              <div style="color:var(--text-3);font-size:10px;margin-top:6px">每条引用可定位到 source_id / chunk_id / offset</div>
+            </div></div>
+            <div class="card"><div class="card-h"><h3>知识图谱 · 邻域子图</h3><span class="sub">2 跳</span></div><div class="card-b" style="text-align:center;color:var(--text-2);font-size:11px">
+              <svg width="100%" height="150" viewBox="0 0 300 150"><path d="M150 75 L70 40 M150 75 L230 40 M150 75 L70 115 M150 75 L230 115" stroke="#CBD5E1" stroke-width="1.5"/><circle cx="150" cy="75" r="22" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/><text x="150" y="79" text-anchor="middle" font-size="9" fill="#4F46E5" font-weight="700">违约事件</text><circle cx="70" cy="40" r="17" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/><text x="70" y="43" text-anchor="middle" font-size="8" fill="#0D9488">责任人</text><circle cx="230" cy="40" r="17" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/><text x="230" y="43" text-anchor="middle" font-size="8" fill="#0D9488">合同</text><circle cx="70" cy="115" r="17" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5"/><text x="70" y="118" text-anchor="middle" font-size="8" fill="#D97706">处置决策</text><circle cx="230" cy="115" r="17" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5"/><text x="230" y="118" text-anchor="middle" font-size="8" fill="#D97706">条款</text></svg>
+              实体消歧由本体类型决定；召回扩展依赖关系图
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SCREEN 7: AGENT & ACTION ===== -->
+      <section class="screen" id="s-agent">
+        <div class="page-head"><div><h1>Agent 与行动中心</h1><p>本体即 Agent 世界模型 · 双 MCP 分层 · Action 三铁律：先落盘 / 幂等重试 / 未知保持未知</p></div>
+          <div class="actions"><button class="btn">+ Action 类型</button><button class="btn primary">注册 MCP 工具</button></div></div>
+        <div class="grid agent-grid">
+          <div class="card"><div class="card-h"><h3>双 MCP 服务</h3><span class="tag g" style="font-size:9px">运行中</span></div><div class="card-b">
+            <div class="mcp-item"><div class="src-ico" style="background:var(--primary-bg);color:var(--primary)">建</div><div style="flex:1"><b style="font-size:11.5px">建模 MCP</b><div style="font-size:10px;color:var(--text-3)">面向开发工具 · 发现/导航/受控编辑</div></div><span class="tag b">8 工具</span></div>
+            <div style="font-size:9.5px;color:var(--text-3);font-family:monospace;padding:4px 0 8px 32px">list_ontologies · get_object_type_schema · propose_link · validate_model</div>
+            <div class="mcp-item"><div class="src-ico" style="background:var(--teal-bg);color:var(--teal)">业</div><div style="flex:1"><b style="font-size:11.5px">业务本体 MCP</b><div style="font-size:10px;color:var(--text-3)">面向智能体 · 对象查询/函数/预定义 Action</div></div><span class="tag t">12 工具</span></div>
+            <div style="font-size:9.5px;color:var(--text-3);font-family:monospace;padding:4px 0 0 32px">search_objects · traverse_links · execute_action（需授权）</div>
+            <div class="note" style="margin-top:12px"><b>安全边界</b>"改模型"与"用模型"分开授权；所有工具声明类型化输入输出、权限范围与审计钩子。</div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3>Action 类型契约</h3><span class="sub">参数 / 提交条件 / 副作用 / 授权</span></div><div class="card-b" style="font-size:11.5px;line-height:2">
+            <div><span class="tag r">⚡</span> <b>更改工单优先级</b> <span class="tag gray">需审批</span></div>
+            <div style="font-size:10.5px;color:var(--text-2);padding-left:26px">参数：work_order_id : string · priority : enum(P0-P3)<br>提交条件：仅 pending 状态可改<br>副作用：通知负责人 · 写执行日志<br>绑定：业务函数 + HTTP API</div>
+            <div style="margin-top:8px"><span class="tag r">⚡</span> <b>发起合同终止</b> <span class="tag r">高风险 · 二次确认</span></div>
+            <div style="font-size:10.5px;color:var(--text-2);padding-left:26px">参数：contract_id · reason · approver<br>前置：合同处于违约状态<br>绑定：MCP 工具（合同系统）</div>
+          </div></div>
+        </div>
+        <div class="card" style="margin-top:16px"><div class="card-h"><h3>执行中心 · 行动提议与回执</h3><span class="sub">operation_id 幂等去重 · 100% 审计</span></div>
+          <div class="card-b" style="padding:6px 18px">
+            <div class="exec-row" style="font-weight:600;color:var(--text-2);border-bottom:1px solid var(--border)"><span>operation_id</span><span>动作 / 参数</span><span>状态</span><span>外部回执</span></div>
+            <div class="exec-row"><span class="oid">op-8f3a-2c19</span><span>更改工单优先级 · P1 → P0</span><span><span class="tag g">已执行</span></span><span style="color:var(--success)">200 OK</span></div>
+            <div class="exec-row"><span class="oid">op-8f3a-2c1a</span><span>发起合同终止 · GL-2024-003</span><span><span class="tag o">待审批</span></span><span>—</span></div>
+            <div class="exec-row"><span class="oid">op-8f3a-2c1b</span><span>通知负责人（重试复用同 ID）</span><span><span class="tag b">重试中</span></span><span style="color:var(--text-3)">未知·对账中</span></div>
+            <div class="exec-row"><span class="oid">op-8f3a-2c1c</span><span>合同状态同步</span><span><span class="tag r">失败</span></span><span style="color:var(--danger)">超时·未回写</span></div>
+          </div>
+        </div>
+        <div class="note" style="margin-top:14px"><b>可靠性铁律</b>① 行动提议先落盘获得唯一 operation_id；② 重试复用同一 ID，权威系统幂等去重；③ 超时后不假装成功，走对账确认。回写仅做审计时需明确边界，查询结果不能视为已成功回写。</div>
+      </section>
+
+      <!-- ===== SCREEN 8: ASSEMBLY ===== -->
+      <section class="screen" id="s-asm">
+        <div class="page-head"><div><h1>应用装配中心</h1><p>四层装配 + 对话开发 + 开发包导出 · 本体直接驱动应用生成</p></div>
+          <div class="actions"><button class="btn">预览应用</button><button class="btn primary">导出开发包</button></div></div>
+        <div class="asm-wrap">
+          <div class="card"><div class="card-h"><h3>四层装配栈</h3><span class="tag g">已装配</span></div><div class="card-b">
+            <div class="layer"><div class="lno" style="background:#4F46E5">1</div><div><div class="lt">UI / UE 规范</div><div class="ld">企业组件库 · 布局 · 交互规范 · 主题令牌</div></div><span class="lchk tag g">✓</span></div>
+            <div class="asm-plus">＋</div>
+            <div class="layer"><div class="lno" style="background:#0D9488">2</div><div><div class="lt">本体模型</div><div class="ld">供应链协同本体 v2.4 · 对象/链接/操作/函数</div></div><span class="lchk tag g">✓</span></div>
+            <div class="asm-plus">＋</div>
+            <div class="layer"><div class="lno" style="background:#D97706">3</div><div><div class="lt">技术底座</div><div class="ld">Python + Flask + React + TypeScript + SQLite（可替换）</div></div><span class="lchk tag g">✓</span></div>
+            <div class="asm-plus">＋</div>
+            <div class="layer"><div class="lno" style="background:#2563EB">4</div><div><div class="lt">技术架构</div><div class="ld">分层架构 · 鉴权 · 日志 · 部署配置</div></div><span class="lchk tag g">✓</span></div>
+            <div style="margin-top:16px;padding:14px;background:linear-gradient(90deg,var(--primary-bg),var(--teal-bg));border-radius:10px;font-size:12px;font-weight:600;color:var(--primary);text-align:center">⬇ 生成应用：合同履约管理系统（可运行源码）</div>
+          </div></div>
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card"><div class="card-h"><h3>对话式开发</h3><span class="sub">会话独立源码目录</span></div><div class="card-b" style="font-size:11px;line-height:1.8">
+              <div style="background:var(--bg);border-radius:8px;padding:10px;margin-bottom:8px">👤 生成一个"违约合同看板"，按责任人分组，显示金额和状态。<br><br>✦ 已生成：<span style="font-family:monospace;color:var(--primary)">src/views/BreachDashboard.tsx</span> · 调用本体对象集查询 + calcSLA 函数。<br>本会话写入 <span style="font-family:monospace">/workspace/session-042/</span>，与其他会话互不覆盖。</div>
+              <div class="ai-input"><input placeholder="继续描述要生成或修改的功能…"><button class="btn primary sm">生成</button></div>
+            </div></div>
+            <div class="card"><div class="card-h"><h3>开发包内容</h3></div><div class="card-b"><div class="result-box">
+<span class="g">✓</span> UI/UE 规范文档<br>
+<span class="g">✓</span> 本体模型（RDF/OWL + SHACL）<br>
+<span class="g">✓</span> 技术底座源码<br>
+<span class="g">✓</span> 技术架构与部署配置<br>
+<span class="g">✓</span> 开发指导书<br>
+<span class="y">→</span> 标准源码，脱离平台可运行<br>
+<span class="y">→</span> 无私有模板约定 / 无锁定
+            </div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="foot">端到端本体建模平台 · UI/UE 设计图 &nbsp;|&nbsp; 依据技术方案 FR-1~FR-7 与四大中心设计 &nbsp;|&nbsp; 高保真交互原型 · 点击左侧导航切换界面</div>
+    </div>
+  </div>
+</div>
+<script>
+const titles={dash:'工作台首页',ds:'设计系统 / 规范',model:'本体建模工作台',data:'语义治理与数据中心',know:'知识中心',agent:'Agent 与行动中心',cq:'CQ 覆盖度',valid:'校验与发布中心',asm:'应用装配中心'};
+function go(s){
+  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+  const t=document.getElementById('s-'+s); if(t)t.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.s===s));
+  document.getElementById('crumbCur').textContent=titles[s]||'工作台首页';
+  document.querySelector('.content').scrollTop=0; window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',()=>go(n.dataset.s)));
+</script>
+</body>
+</html>

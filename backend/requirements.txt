@@ -1,0 +1,9 @@
+fastapi==0.110.0
+uvicorn==0.29.0
+python-multipart==0.0.9
+SQLAlchemy==2.0.30
+openpyxl==3.1.5
+
+# 数据库型数据源按实际使用安装驱动（SQLite 无需额外驱动）
+# PostgreSQL:  pip install psycopg2-binary==2.9.9
+# MySQL:       pip install pymysql==1.1.0
