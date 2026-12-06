@@ -60,7 +60,7 @@ LIMIT 20`,
   {
     id: 'case-sparql',
     title: '案件清单 SPARQL',
-    desc: '标准兼容视图：由 Jena / Ontop 执行，结果可回放',
+    desc: '标准兼容视图：由本地虚拟 RDF 视图执行，结果可回放',
     dialect: 'sparql',
     code: `PREFIX ont: <https://ontology.local/supply-chain#>
 SELECT ?case ?no WHERE {
@@ -99,6 +99,8 @@ const validationStatus = computed(() => {
   return { tone: 'gray' as const, label: '尚未运行' }
 })
 
+const writeGuardError = computed(() => /只读|禁止|\b(CREATE|MERGE|DELETE|SET|REMOVE|INSERT|DROP)\b/i.test(error.value))
+
 function applyTemplate(template: QueryTemplate): void {
   dialect.value = template.dialect
   code.value = template.code
@@ -123,6 +125,20 @@ function switchDialect(value: Dialect): void {
 async function run(): Promise<void> {
   if (!code.value.trim()) {
     ElMessage.warning('查询语句不能为空')
+    return
+  }
+  const normalized = code.value.replace(/^\s*#.*$/gm, '').trim()
+  const looksCypher = /^MATCH\b/i.test(normalized)
+  const looksSparql = /^(PREFIX|BASE|SELECT|ASK)\b/i.test(normalized)
+  if (looksCypher && dialect.value === 'sparql') {
+    dialect.value = 'cypher'
+    ElMessage.info('已识别为 Cypher 查询，自动切换到 Cypher 方言')
+  } else if (looksSparql && dialect.value === 'cypher') {
+    dialect.value = 'sparql'
+    ElMessage.info('已识别为 SPARQL 查询，自动切换到 SPARQL 方言')
+  }
+  if (looksCypher && (normalized.match(/\bMATCH\s*\(/gi) || []).length > 1) {
+    ElMessage.warning('检测到重复粘贴的查询，请只保留一条 MATCH 语句')
     return
   }
   let params: Record<string, unknown> = {}
@@ -195,11 +211,11 @@ onMounted(async () => {
       </div>
       <div class="policy">
         <OntIcon name="validation" :size="14" />
-        <div><b>校验模式</b><span>Cypher 必须以 MATCH 开始；SPARQL 仅 SELECT/ASK/CONSTRUCT/DESCRIBE</span></div>
+        <div><b>校验模式</b><span>Cypher 必须以 MATCH 开始；SPARQL 仅 SELECT / ASK（支持 PREFIX）</span></div>
       </div>
       <div class="policy">
         <OntIcon name="agent" :size="14" />
-        <div><b>执行侧</b><span>生产由运行平面编译到 Neo4j / Jena，强制 LIMIT 与超时降级</span></div>
+        <div><b>执行侧</b><span>本地对象库 / 虚拟 RDF 视图真实执行，强制 LIMIT 与行数上限</span></div>
       </div>
       <div class="policy">
         <OntIcon name="data" :size="14" />
@@ -265,7 +281,7 @@ onMounted(async () => {
             <div class="sub-label">查询回显</div>
             <OntCode :code="result.query" :language="result.dialect" />
             <div class="exec-note">
-              <b>未执行说明</b>
+              <b>执行说明</b>
               <p>{{ result.note }}</p>
             </div>
             <div class="sample">
@@ -282,18 +298,20 @@ onMounted(async () => {
                   </tbody>
                 </table>
               </div>
-              <OntEmpty v-else compact description="POC 未连接图库，无实例结果；生产环境返回脱敏样例" />
+              <OntEmpty v-else compact description="本次查询返回 0 行；结果来自本地对象库或虚拟 RDF 视图，未伪造样例" />
             </div>
           </template>
 
           <div v-else-if="error" class="blocked">
             <div class="blocked-head">
-              <OntTag tone="r" size="small">查询被拦截</OntTag>
-              <span class="mono">HTTP 422 · 只读守卫</span>
+              <OntTag tone="r" size="small">{{ writeGuardError ? '只读守卫' : '语法未支持' }}</OntTag>
+              <span class="mono">HTTP 422 · {{ writeGuardError ? '只读守卫' : '语法校验' }}</span>
             </div>
             <p class="blocked-msg">{{ error }}</p>
             <div class="blocked-tip">
-              写子句（CREATE / MERGE / DELETE / SET / REMOVE / INSERT / DROP 等）不会发送到图库；请改为只读查询，或走受控变更流程。
+              {{ writeGuardError
+                ? '写子句（CREATE / MERGE / DELETE / SET / REMOVE / INSERT / DROP 等）不会发送到图库；请改为只读查询，或走受控变更流程。'
+                : '当前仅支持受限语法：Cypher 单节点 MATCH + 单属性 WHERE + RETURN；SPARQL SELECT / ASK + 三元组模式，可用 PREFIX。请按提示调整语句。' }}
             </div>
           </div>
 
@@ -301,14 +319,14 @@ onMounted(async () => {
             <OntEmpty description="运行查询后在此查看只读校验、查询回显与执行侧说明；结果为空不会被伪装成成功" />
             <div class="rule-list">
               <div class="rule-row"><span>1</span>Cypher 必须以 MATCH 开始，参数用 $name 绑定</div>
-              <div class="rule-row"><span>2</span>SPARQL 仅允许 SELECT / ASK / CONSTRUCT / DESCRIBE</div>
-              <div class="rule-row"><span>3</span>生产环境强制 LIMIT、超时与结果行数上限</div>
+              <div class="rule-row"><span>2</span>SPARQL 仅允许 SELECT / ASK，可用 PREFIX 声明前缀</div>
+              <div class="rule-row"><span>3</span>查询强制 LIMIT，结果行数上限 500</div>
               <div class="rule-row"><span>4</span>查询与审计绑定：谁在何时查了什么，可追溯</div>
             </div>
           </div>
         </div>
         <div class="result-foot">
-          <span>POC · 未连接 Neo4j / Jena</span>
+          <span>本地执行 · 受限 Cypher / SPARQL 子集</span>
           <span class="mono">read-only guard v1</span>
         </div>
       </section>

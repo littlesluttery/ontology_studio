@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { getProfile, switchRole } from '@/api/auth'
-import { setActiveRole } from '@/api/request'
+import { getProfile, login as apiLogin, logoutApi, switchRole } from '@/api/auth'
+import { getToken, setActiveRole, setToken } from '@/api/request'
 import type { RoleName, UserDTO } from '@/types/auth'
 
 export const ROLE_LABELS: Record<RoleName, string> = {
@@ -31,7 +31,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function fetchProfile(): Promise<void> {
-    if (user.value) {
+    if (user.value || !getToken()) {
       return
     }
     loading.value = true
@@ -52,10 +52,26 @@ export const useAuthStore = defineStore('auth', () => {
     setActiveRole(role)
   }
 
-  function logout(): void {
-    localStorage.removeItem('os-token')
-    localStorage.removeItem('os-role')
+  async function login(role: RoleName): Promise<void> {
+    const result = await apiLogin(role)
+    setToken(result.token)
+    setActiveRole(role)
+    user.value = result.user
+    rolePresets.value = result.rolePresets
+    error.value = ''
+  }
+
+  async function logout(): Promise<void> {
+    try {
+      await logoutApi()
+    } catch {
+      // 服务端不可达时仍清理本地登录态
+    }
+    setToken('')
+    setActiveRole('')
     user.value = null
+    rolePresets.value = []
+    error.value = ''
   }
 
   return {
@@ -69,6 +85,7 @@ export const useAuthStore = defineStore('auth', () => {
     isReviewer,
     can,
     fetchProfile,
+    login,
     changeRole,
     logout,
   }

@@ -1,7 +1,7 @@
 """SQLite 持久层：私有化部署下零外部依赖，元数据/版本/事实/审计统一落库。
 
-设计对应技术方案 4.7 节核心表结构；实例主存储在生产环境为 Neo4j，
-此处 POC 使用 SQLite 保存对象实例快照，字段与图库模型保持一致。
+设计对应技术方案 4.7 节核心表结构；当前实现用 SQLite 保存对象实例，
+不依赖外部图数据库；如需对接 Neo4j 等图库，可在持久层替换实现。
 """
 from __future__ import annotations
 
@@ -410,6 +410,7 @@ CREATE TABLE IF NOT EXISTS term_def (
   description TEXT,
   reference_values TEXT,
   status TEXT,
+  source TEXT,
   UNIQUE(space_id, api_name)
 );
 
@@ -565,6 +566,7 @@ COLUMN_ADDITIONS = {
     "ontology_version": {"agent_regression": "TEXT"},
     "action_type": {"approval_mode": "TEXT DEFAULT 'request'"},
     "user_account": {"attributes": "TEXT"},
+    "term_def": {"source": "TEXT"},
 }
 
 

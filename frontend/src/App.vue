@@ -1,9 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import DefaultLayout from '@/components/layout/DefaultLayout.vue'
+
+const route = useRoute()
+const isLogin = computed(() => route.name === 'login')
 </script>
 
 <template>
-  <DefaultLayout>
+  <router-view v-if="isLogin" v-slot="{ Component }">
+    <transition name="fade" mode="out-in">
+      <component :is="Component" />
+    </transition>
+  </router-view>
+  <DefaultLayout v-else>
     <router-view v-slot="{ Component }">
       <transition name="fade" mode="out-in">
         <component :is="Component" />

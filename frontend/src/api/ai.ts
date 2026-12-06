@@ -13,9 +13,13 @@ export async function chatStream(
   onDelta: (delta: string) => void,
   signal?: AbortSignal,
 ): Promise<AiMessageDTO | null> {
+  const token = getToken()
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'X-Token': getToken(),
+    'X-Token': token,
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
   }
   const role = getActiveRole()
   if (role) {

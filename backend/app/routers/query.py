@@ -1,7 +1,7 @@
 """受控查询接口：只读校验 + 本地真实执行（受限子集）。
 
 执行对象：
-- Cypher 子集 → 本地对象库（对象实例 + json_extract 下推）；
+- Cypher 子集 → 本地对象库（对象实例 + 应用层属性过滤）；
 - SPARQL 子集 → 查询时即时投影的虚拟 RDF 视图（不落库、不拷贝）。
 超出子集的语法一律 422 说明原因，不返回伪造结果。
 """
@@ -37,8 +37,10 @@ def run_cypher(payload: Dict[str, Any] = Body(default={}),
                         if label_match.group(1) in (t["id"], t["apiName"])), None)
         if type_id:
             denied = access_service.denied_fields(type_id, user)
-    result = query_engine.cypher(cypher, int(payload.get("limit") or 50), denied)
-    result.update({"readOnly": True, "valid": True, "params": payload.get("params", {})})
+    params = payload.get("params") or {}
+    result = query_engine.cypher(cypher, int(payload.get("limit") or 50), denied, params)
+    result.update({"readOnly": True, "valid": True, "params": params,
+                   "sample": (result.get("items") or [])[:10]})
     return ok(result)
 
 
@@ -52,7 +54,8 @@ def run_sparql(payload: Dict[str, Any] = Body(default={}),
         raise ApiError("查询接口只读：禁止 INSERT/DELETE/DROP/CLEAR 等更新操作", 422, 422)
     result = query_engine.sparql(sparql, payload.get("spaceId") or model_service.SPACE_ID,
                                  int(payload.get("limit") or 50))
-    result.update({"readOnly": True, "valid": True})
+    result.update({"readOnly": True, "valid": True,
+                   "sample": (result.get("items") or [])[:10]})
     return ok(result)
 
 
@@ -61,16 +64,16 @@ def capabilities(user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
     return ok({
         "cypher": {
             "executed": True,
-            "target": "本地对象库（SQLite + json_extract）",
-            "supportedSubset": "MATCH (n:Type) [WHERE n.prop = 'v'] RETURN n[.prop] [LIMIT n]",
+            "target": "本地对象库（SQLite + 应用层属性过滤）",
+            "supportedSubset": "MATCH (n:Type) [WHERE n.prop = 'v'|$p] RETURN n[, n.prop...] [LIMIT n]",
             "unsupported": ["多跳路径", "变长路径", "聚合", "OPTIONAL/WITH", "写操作"],
         },
         "sparql": {
             "executed": True,
             "target": "虚拟 RDF 视图（查询时投影，不落库）",
-            "supportedSubset": "SELECT ?vars WHERE { 三元组模式 } LIMIT n",
+            "supportedSubset": "SELECT ?vars WHERE { 三元组模式 } LIMIT n / ASK { 三元组模式 }",
             "unsupported": ["FILTER", "OPTIONAL", "聚合", "属性路径", "SERVICE"],
             "tripleCount": query_engine.triple_count(),
         },
-        "note": "非 Ontop / Neo4j 引擎；超出子集会 422 说明，不会返回空结果冒充成功",
+        "note": "本地受限执行引擎；超出子集会 422 说明，不会返回空结果冒充成功",
     })

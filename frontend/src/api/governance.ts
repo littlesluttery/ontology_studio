@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from './request'
+import { apiDelete, apiGet, apiPatch, apiPost, downloadFile } from './request'
 import type { ListResult } from '@/types/api'
 
 export interface TermDTO {
@@ -10,6 +10,7 @@ export interface TermDTO {
   description: string | null
   referenceValues: unknown[]
   status: string
+  source: string
 }
 
 export interface InterfaceDTO {
@@ -86,6 +87,17 @@ export function upsertTerm(payload: Record<string, unknown>): Promise<TermDTO> {
   return apiPost('/terms', payload)
 }
 
+export function deriveTermsFromModel(): Promise<{
+  total: number
+  created: number
+  updated: number
+  skipped: number
+  byKind: Record<string, number>
+  termTotal: number
+}> {
+  return apiPost('/terms/derive-from-model', {})
+}
+
 export function deleteTerm(termId: string): Promise<{ id: string; deleted: boolean }> {
   return apiDelete(`/terms/${termId}`)
 }
@@ -100,6 +112,10 @@ export function createInterface(payload: Record<string, unknown>): Promise<Inter
 
 export function updateInterface(interfaceId: string, payload: Record<string, unknown>): Promise<InterfaceDTO> {
   return apiPatch(`/interface-defs/${interfaceId}`, payload)
+}
+
+export function deleteInterface(interfaceId: string): Promise<{ id: string; deleted: boolean }> {
+  return apiDelete(`/interface-defs/${interfaceId}`)
 }
 
 export function polymorphicObjects(interfaceId: string, limit = 50): Promise<{
@@ -150,6 +166,10 @@ export function createObjectSet(payload: Record<string, unknown>): Promise<Objec
   return apiPost('/object-sets', payload)
 }
 
+export function updateObjectSet(setId: string, payload: Record<string, unknown>): Promise<ObjectSetDTO> {
+  return apiPatch(`/object-sets/${setId}`, payload)
+}
+
 export function runObjectSet(setId: string, limit = 50): Promise<{
   objectSet: { id: string; name: string }
   items: { primaryKey: string; properties: Record<string, unknown> }[]
@@ -191,4 +211,8 @@ export function importModelPackage(file: File, spaceId = 'supply-chain'): Promis
   const form = new FormData()
   form.append('file', file)
   return apiPost(`/ontologies/${spaceId}/package/import`, form)
+}
+
+export function exportGovernanceBundle(): Promise<void> {
+  return downloadFile('/governance/export', 'ontology-governance.zip')
 }

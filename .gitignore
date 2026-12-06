@@ -15,7 +15,7 @@ env/
 
 # 本地运行数据与密钥（含 SQLite、审计、备份、上传、网关密钥）
 backend/data/
-backend/app/data/workspaces/
+backend/app/data/
 *.db
 *.db-wal
 *.db-shm

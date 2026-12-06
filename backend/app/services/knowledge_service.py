@@ -355,13 +355,26 @@ def list_messages() -> List[Dict[str, Any]]:
     return [_message(r) for r in db.rows("SELECT * FROM knowledge_message ORDER BY created_at, id")]
 
 
+def _question_keywords(question: str) -> List[str]:
+    """把问句拆成 2~4 字滑窗词组，避免整句作为一个关键词而漏掉原文中的短词。"""
+    chunks = [chunk for chunk in re.split(r"[，。？?、：:；;，,（）()\s]+", question or "") if len(chunk) >= 2]
+    keywords: List[str] = []
+    for chunk in chunks:
+        for size in (2, 3, 4):
+            for start in range(len(chunk) - size + 1):
+                gram = chunk[start:start + size]
+                if gram not in keywords:
+                    keywords.append(gram)
+    return keywords[:32]
+
+
 def ask(question: str, persist: bool = True) -> Dict[str, Any]:
     """只用库里已有的原文片段做检索式回答；没有命中就不回答，不生成无依据内容。"""
     question = (question or "").strip()
     if not question:
         raise ApiError("问题不能为空", 422, 422)
     refs = db.rows("SELECT * FROM source_ref ORDER BY id")
-    keywords = [w for w in re.split(r"[，。？?、：:；;\s]+", question) if len(w) >= 2]
+    keywords = _question_keywords(question)
     question_vector = embed(question)
     scored = []
     for ref in refs:

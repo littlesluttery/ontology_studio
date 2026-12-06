@@ -27,11 +27,15 @@ declare module 'axios' {
 }
 
 export function getToken(): string {
-  return localStorage.getItem(TOKEN_KEY) || DEMO_TOKEN
+  return localStorage.getItem(TOKEN_KEY) || ''
 }
 
 export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token)
+  } else {
+    localStorage.removeItem(TOKEN_KEY)
+  }
 }
 
 export function getActiveRole(): string {
@@ -56,7 +60,11 @@ function requestId(): string {
 const instance = axios.create({ baseURL: '/api/v1', timeout: 30000 })
 
 instance.interceptors.request.use((config) => {
-  config.headers.set('X-Token', getToken())
+  const token = getToken()
+  config.headers.set('X-Token', token)
+  if (token) {
+    config.headers.set('Authorization', `Bearer ${token}`)
+  }
   const role = getActiveRole()
   if (role) {
     config.headers.set('X-Active-Role', role)
@@ -103,6 +111,13 @@ instance.interceptors.response.use(
     const message = messageOf(status, raw)
     if (!error.config?.silent) {
       ElMessage({ type: status === 422 ? 'warning' : 'error', message, showClose: true })
+    }
+    if (status === 401) {
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(ROLE_KEY)
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(new RequestError(message, envelope?.code ?? status, status, envelope?.data ?? null))
   },

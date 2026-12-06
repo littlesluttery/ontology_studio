@@ -95,6 +95,15 @@ def _b64decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
+_revoked_tokens: set = set()
+
+
+def revoke_token(token: str) -> None:
+    """退出登录时撤销已签发的 JWT（进程内黑名单，重启后失效）。"""
+    if token:
+        _revoked_tokens.add(token)
+
+
 def issue_token(user: Dict[str, Any], ttl: int = TOKEN_TTL_SECONDS) -> Dict[str, Any]:
     """签发 HS256 令牌（本地自签，可对接企业 SSO 替换 secret 与载荷）。"""
     header = {"alg": "HS256", "typ": "JWT"}
@@ -116,6 +125,8 @@ def issue_token(user: Dict[str, Any], ttl: int = TOKEN_TTL_SECONDS) -> Dict[str,
 
 
 def verify_token(token: str) -> Optional[Dict[str, Any]]:
+    if token in _revoked_tokens:
+        return None
     parts = (token or "").split(".")
     if len(parts) != 3:
         return None
@@ -133,16 +144,21 @@ def verify_token(token: str) -> Optional[Dict[str, Any]]:
 
 
 async def get_user(
-    x_token: str = Header(default=DEMO_TOKEN, alias="X-Token"),
+    x_token: str = Header(default="", alias="X-Token"),
     x_active_role: str = Header(default="", alias="X-Active-Role"),
     authorization: str = Header(default="", alias="Authorization"),
 ) -> Dict[str, Any]:
     """支持 Bearer JWT 与演示令牌两种身份来源；角色权限始终以库中声明为准。"""
+    bearer = ""
     if (authorization or "").lower().startswith("bearer "):
-        payload = verify_token(authorization[7:].strip())
+        bearer = authorization[7:].strip()
+    elif x_token.count(".") == 2:
+        bearer = x_token
+    if bearer:
+        payload = verify_token(bearer)
         if not payload:
             raise ApiError("令牌无效或已过期", 401, 401)
-        user = load_user(payload.get("activeRole") or x_active_role or None)
+        user = load_user(x_active_role or payload.get("activeRole") or None)
         user["authMode"] = "jwt"
         return user
     if not x_token:

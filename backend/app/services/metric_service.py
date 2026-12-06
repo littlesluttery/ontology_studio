@@ -56,9 +56,16 @@ def upsert_metric(payload: Dict[str, Any], space_id: str = model_service.SPACE_I
     if not api_name or not model_service.API_CAMEL_RE.match(api_name):
         raise ApiError("指标 API 名需小写字母开头、camelCase", 422, 422)
     sql = _clean_sql(payload.get("sql"))
-    existing = db.row("SELECT * FROM metric_def WHERE space_id=? AND api_name=?", (space_id, api_name))
+    metric_id = (payload.get("id") or "").strip()
+    existing = db.row("SELECT * FROM metric_def WHERE id=?", (metric_id,)) if metric_id else None
+    if not existing:
+        existing = db.row("SELECT * FROM metric_def WHERE space_id=? AND api_name=?", (space_id, api_name))
+    by_name = db.row("SELECT * FROM metric_def WHERE space_id=? AND api_name=?", (space_id, api_name))
+    if by_name and (not existing or by_name["id"] != existing["id"]):
+        raise ApiError("指标 API 名已存在：%s" % api_name, 409, 409)
     if existing:
         db.update("metric_def", "id", existing["id"], {
+            "api_name": api_name,
             "display_name": payload.get("displayName") or existing["display_name"],
             "definition": payload.get("definition", existing["definition"]),
             "sql_text": sql if sql is not None else existing["sql_text"],

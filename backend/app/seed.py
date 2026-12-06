@@ -12,6 +12,7 @@ from typing import Any, Dict, List
 from . import db
 
 SPACE_ID = "supply-chain"
+POLICE_SPACE_ID = "police-case"
 
 BUSINESS_TABLES = (
     "object_instance", "fact", "metric", "zone_item", "ontology_version", "gate_check",
@@ -572,13 +573,33 @@ def ensure_config() -> None:
                      description="MCP 工具：%s" % display)
 
 
+def ensure_police_space() -> None:
+    """指南示例空间：预置空空间，模型由用户按指南步骤自行建立。"""
+    if db.row("SELECT id FROM ontology_space WHERE id=? OR name LIKE '%公安案件侦查%'",
+              (POLICE_SPACE_ID,)):
+        return
+    _ins(
+        "ontology_space",
+        id=POLICE_SPACE_ID,
+        name="公安案件侦查本体",
+        org_id="demo-org",
+        visibility="private",
+        owner_group="ontology-governance",
+        current_version_id=None,
+        production_version_no=None,
+        description="案件 / 嫌疑人 / 警情 / 涉案物品的侦查语义底座，配合 sample-data/police 示例数据使用。",
+        created_at=db.now(),
+        updated_at=db.now(),
+    )
+
+
 def seed_if_empty() -> bool:
     db.get_conn()
     purged = purge_legacy_business_data()
-    if db.counts("ontology_space") > 0:
-        ensure_config()
-        return purged
+    empty = db.counts("ontology_space") == 0
     with db._lock:
-        _seed_model()
+        if empty:
+            _seed_model()
+        ensure_police_space()
         ensure_config()
-    return True
+    return purged or empty

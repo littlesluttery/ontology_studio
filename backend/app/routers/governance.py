@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Body, Depends, File, Query, Response, UploadFile
+from fastapi.responses import StreamingResponse
 
 from ..auth import get_user, has_permission, require_permission
 from ..core import ApiError, ok
@@ -26,6 +27,15 @@ def find_terms(q: str = Query(default=""), spaceId: str = Query(default=model_se
                user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
     items = governance_service.find_terms(q, spaceId)
     return ok({"items": items, "total": len(items), "query": q})
+
+
+@router.post("/terms/derive-from-model")
+def derive_terms_from_model(payload: Dict[str, Any] = Body(default={}),
+                            user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
+    require_permission(user, "edit:model")
+    space_id = payload.get("spaceId") or model_service.SPACE_ID
+    return ok(governance_service.derive_terms_from_model(space_id, actor=user["name"]),
+              "已从建模结果带入术语")
 
 
 @router.post("/terms")
@@ -61,6 +71,12 @@ def update_interface(interface_id: str, payload: Dict[str, Any] = Body(default={
                      user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
     require_permission(user, "edit:model")
     return ok(governance_service.update_interface(interface_id, payload, actor=user["name"]), "接口已更新")
+
+
+@router.delete("/interface-defs/{interface_id}")
+def delete_interface(interface_id: str, user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
+    require_permission(user, "edit:model")
+    return ok(governance_service.delete_interface(interface_id, actor=user["name"]), "接口已删除")
 
 
 @router.get("/interface-defs/{interface_id}/objects")
@@ -139,6 +155,12 @@ def create_object_set(payload: Dict[str, Any] = Body(default={}),
 @router.get("/object-sets/{set_id}")
 def get_object_set(set_id: str, user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
     return ok(asset_service.get_object_set(set_id))
+
+
+@router.patch("/object-sets/{set_id}")
+def update_object_set(set_id: str, payload: Dict[str, Any] = Body(default={}),
+                      user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
+    return ok(asset_service.update_object_set(set_id, payload, actor=user["name"]), "对象集已更新")
 
 
 @router.post("/object-sets/{set_id}/run")
@@ -226,6 +248,20 @@ def export_rml(datasourceId: str = Query(...), objectTypeId: Optional[str] = Que
     text = asset_service.rml(datasourceId, objectTypeId)
     return Response(content=text, media_type="text/turtle",
                     headers={"Content-Disposition": 'attachment; filename="mapping.rml.ttl"'})
+
+
+# ---------------------------------------------------------------- 治理资产导出
+@router.get("/governance/export")
+def export_governance_bundle(spaceId: str = Query(default=model_service.SPACE_ID),
+                             user: Dict[str, Any] = Depends(get_user)) -> StreamingResponse:
+    bundle = governance_service.export_governance_bundle(spaceId, actor=user["name"])
+    return StreamingResponse(
+        bundle["stream"], media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="%s"' % bundle["filename"],
+            "X-Package-Size": str(bundle["size"]),
+        },
+    )
 
 
 # ---------------------------------------------------------------- 模型资产包

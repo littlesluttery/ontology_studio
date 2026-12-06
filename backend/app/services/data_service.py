@@ -477,23 +477,21 @@ def preview(object_type_id: str, limit: int = 5, denied: Optional[List[str]] = N
 def query_objects(object_type_id: str, filters: Optional[Dict[str, Any]] = None,
                   limit: int = 20, offset: int = 0,
                   denied: Optional[List[str]] = None) -> Dict[str, Any]:
-    """过滤与分页下推到 SQL（json_extract），避免把整表读进内存。"""
+    """对象查询：属性过滤在应用层完成，兼容未启用 JSON1 扩展的 SQLite。"""
     object_type = model_service.get_object_type(object_type_id)
     prop_names = {p["apiName"] for p in object_type["properties"]}
     filters = {key: value for key, value in (filters or {}).items()
                if value not in (None, "") and key in prop_names}
-    where = "object_type_id=?"
-    params: List[Any] = [object_type_id]
-    for key, value in filters.items():
-        where += " AND CAST(json_extract(payload, '$.%s') AS TEXT)=?" % key
-        params.append(str(value))
-    total = db.counts("object_instance", where, tuple(params))
+    rows = db.rows("SELECT * FROM object_instance WHERE object_type_id=? ORDER BY pk_value",
+                   (object_type_id,))
+    if filters:
+        rows = [row for row in rows
+                if all(str((db.jloads(row["payload"], {}) or {}).get(key)) == str(value)
+                       for key, value in filters.items())]
+    total = len(rows)
     start = max(0, int(offset))
     size = max(1, min(int(limit), 500))
-    raw = db.rows(
-        "SELECT * FROM object_instance WHERE %s ORDER BY pk_value LIMIT ? OFFSET ?" % where,
-        tuple(params) + (size, start),
-    )
+    raw = rows[start:start + size]
     return {
         "objectType": {"id": object_type["id"], "apiName": object_type["apiName"]},
         "items": [_instance_dict(item, denied) for item in raw],

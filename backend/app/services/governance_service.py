@@ -5,14 +5,16 @@
 """
 from __future__ import annotations
 
+import io
 import json
 import uuid
+import zipfile
 from typing import Any, Dict, List, Optional
 
 from .. import db
 from ..auth import audit
 from ..core import ApiError
-from . import model_service
+from . import asset_service, metric_service, model_service
 
 TERM_KINDS = {"term", "alias", "enum", "referenceData"}
 
@@ -25,6 +27,7 @@ def _term(row: Dict[str, Any]) -> Dict[str, Any]:
         "description": row["description"],
         "referenceValues": db.jloads(row["reference_values"], []),
         "status": row["status"],
+        "source": row.get("source") or "manual",
     }
 
 
@@ -49,6 +52,7 @@ def upsert_term(payload: Dict[str, Any], space_id: str = model_service.SPACE_ID,
             "display_name": payload.get("displayName") or existing["display_name"],
             "kind": kind, "aliases": aliases, "description": payload.get("description"),
             "reference_values": values, "status": payload.get("status") or existing["status"],
+            "source": payload.get("source") or "manual",
         })
         term_id = existing["id"]
     else:
@@ -56,7 +60,8 @@ def upsert_term(payload: Dict[str, Any], space_id: str = model_service.SPACE_ID,
         db.insert("term_def", id=term_id, space_id=space_id, api_name=api_name,
                   display_name=payload.get("displayName") or api_name, kind=kind,
                   aliases=aliases, description=payload.get("description"),
-                  reference_values=values, status=payload.get("status") or "candidate")
+                  reference_values=values, status=payload.get("status") or "candidate",
+                  source=payload.get("source") or "manual")
     audit(actor, "upsert_term", term_id, "%s（%s）" % (api_name, kind))
     return _term(db.row("SELECT * FROM term_def WHERE id=?", (term_id,)))
 
@@ -76,6 +81,90 @@ def find_terms(keyword: str, space_id: str = model_service.SPACE_ID) -> List[Dic
     rows = db.rows("SELECT * FROM term_def WHERE space_id=? AND (api_name LIKE ? OR display_name LIKE ?"
                    " OR aliases LIKE ?)", (space_id, like, like, like))
     return [_term(r) for r in rows]
+
+
+def _lower_first(value: str) -> str:
+    return value[:1].lower() + value[1:] if value else value
+
+
+def _upper_first(value: str) -> str:
+    return value[:1].upper() + value[1:] if value else value
+
+
+def derive_terms_from_model(space_id: str = model_service.SPACE_ID,
+                            actor: str = "本") -> Dict[str, Any]:
+    """把当前建模结果派生为术语候选；手工术语与已升级状态不被覆盖。"""
+    model = model_service.build_model(space_id)
+    candidates: Dict[str, Dict[str, Any]] = {}
+
+    for obj in model["objectTypes"]:
+        if obj.get("status") == "candidate":
+            continue
+        base = _lower_first(obj["apiName"])
+        aliases = [item for item in [obj.get("pluralName"), *(obj.get("aliases") or [])]
+                   if item and item != obj["displayName"]]
+        candidates.setdefault(base, {
+            "apiName": base, "displayName": obj["displayName"], "kind": "term",
+            "aliases": list(dict.fromkeys(aliases)),
+            "description": obj.get("description") or "来自建模结果：对象类型 %s（%s）" % (obj["displayName"], obj["id"]),
+            "referenceValues": [], "source": "model:objectType:%s" % obj["id"],
+        })
+        for prop in obj["properties"]:
+            api_name = base + _upper_first(prop["apiName"])
+            enum_values = prop.get("enumValues") or []
+            aliases = [prop["displayName"]]
+            if prop.get("source") and prop["source"] != prop["apiName"]:
+                aliases.append(prop["source"])
+            candidates.setdefault(api_name, {
+                "apiName": api_name,
+                "displayName": "%s / %s" % (obj["displayName"], prop["displayName"]),
+                "kind": "enum" if enum_values else "term",
+                "aliases": list(dict.fromkeys(aliases)),
+                "description": prop.get("description") or "来自建模结果：%s 的属性 %s（%s）"
+                               % (obj["displayName"], prop["displayName"], prop["id"]),
+                "referenceValues": enum_values,
+                "source": "model:property:%s" % prop["id"],
+            })
+
+    for link in model["links"]:
+        if link.get("status") == "candidate":
+            continue
+        api_name = "link" + _upper_first(link["apiName"])
+        aliases = [item for item in [link.get("pluralName"), link.get("inverseApiName")]
+                   if item and item != link["displayName"]]
+        candidates.setdefault(api_name, {
+            "apiName": api_name, "displayName": link["displayName"], "kind": "term",
+            "aliases": list(dict.fromkeys(aliases)),
+            "description": link.get("description") or "来自建模结果：链接类型 %s（%s）"
+                           % (link["displayName"], link["id"]),
+            "referenceValues": [], "source": "model:link:%s" % link["id"],
+        })
+
+    created = updated = skipped = 0
+    for api_name, item in candidates.items():
+        existing = db.row("SELECT * FROM term_def WHERE space_id=? AND api_name=?", (space_id, api_name))
+        values = {
+            "display_name": item["displayName"], "kind": item["kind"],
+            "aliases": db.jdumps(item["aliases"]), "description": item["description"],
+            "reference_values": db.jdumps(item["referenceValues"]), "source": item["source"],
+        }
+        if not existing:
+            db.insert("term_def", id="term-" + uuid.uuid4().hex[:6], space_id=space_id,
+                      api_name=api_name, status="candidate", **values)
+            created += 1
+        elif (existing.get("source") or "").startswith("model:") and existing["source"] == item["source"]:
+            db.update("term_def", "id", existing["id"], values)
+            updated += 1
+        else:
+            skipped += 1
+
+    by_kind: Dict[str, int] = {}
+    for item in candidates.values():
+        by_kind[item["kind"]] = by_kind.get(item["kind"], 0) + 1
+    audit(actor, "derive_terms_from_model", space_id,
+          "从建模结果带入术语：新增 %d / 更新 %d / 跳过 %d" % (created, updated, skipped))
+    return {"total": len(candidates), "created": created, "updated": updated,
+            "skipped": skipped, "byKind": by_kind, "termTotal": len(list_terms(space_id))}
 
 
 # ---------------------------------------------------------------- 接口契约
@@ -140,6 +229,14 @@ def update_interface(interface_id: str, payload: Dict[str, Any], space_id: str =
     db.update("interface_def", "id", interface_id, updates)
     audit(actor, "update_interface", interface_id, "实现方 %d 个" % len(implementations))
     return _interface(db.row("SELECT * FROM interface_def WHERE id=?", (interface_id,)))
+
+
+def delete_interface(interface_id: str, actor: str = "本") -> Dict[str, Any]:
+    if not db.row("SELECT id FROM interface_def WHERE id=?", (interface_id,)):
+        raise ApiError("接口不存在", 404, 404)
+    db.delete("interface_def", "id", interface_id)
+    audit(actor, "delete_interface", interface_id, "删除接口契约")
+    return {"id": interface_id, "deleted": True}
 
 
 def polymorphic_query(interface_id: str, limit: int = 50) -> Dict[str, Any]:
@@ -274,3 +371,77 @@ def export_stage_artifact(job_id: str) -> Dict[str, Any]:
         raise ApiError("阶段任务不存在", 404, 404)
     return {"jobId": job_id, "stage": row["stage"], "result": db.jloads(row["result"], {}),
             "status": row["status"], "error": row["error"]}
+
+
+# ---------------------------------------------------------------- 治理资产导出
+def _md_cell(value: Any) -> str:
+    return str(value if value is not None else "—").replace("|", "\\|").replace("\n", " ")
+
+
+def _md_table(headers: List[str], rows: List[List[Any]]) -> str:
+    lines = ["| " + " | ".join(headers) + " |",
+             "| " + " | ".join("---" for _ in headers) + " |"]
+    lines.extend("| " + " | ".join(_md_cell(c) for c in row) + " |" for row in rows)
+    return "\n".join(lines)
+
+
+def export_governance_bundle(space_id: str = model_service.SPACE_ID,
+                             actor: str = "本") -> Dict[str, Any]:
+    """导出术语、接口契约、指标模型、对象集：JSON 原始数据 + Markdown 可读稿。"""
+    terms = list_terms(space_id)
+    interfaces = list_interfaces(space_id)
+    metrics = metric_service.list_metrics(space_id)
+    object_sets = asset_service.list_object_sets(space_id)
+
+    readme = (
+        "# 语义治理资产导出\n\n"
+        "来源：Ontology Studio 语义治理中心，本体空间 `%s`，导出时间 %s。\n\n"
+        "- `terms.*`：术语 / 别名 / 枚举 / 参考数据（含建模派生来源）\n"
+        "- `interfaces.*`：接口契约与多态实现方\n"
+        "- `metrics.*`：指标口径定义与只读 SQL\n"
+        "- `object-sets.*`：可复用对象集与筛选条件\n\n"
+        "所有内容均来自当前落库数据，未做推测性填充。\n"
+        % (space_id, db.now())
+    )
+    terms_md = _md_table(
+        ["apiName", "显示名", "类型", "别名", "来源", "状态"],
+        [[t["apiName"], t["displayName"], t["kind"], "、".join(t["aliases"]),
+          t["source"], t["status"]] for t in terms],
+    )
+    interfaces_md = _md_table(
+        ["apiName", "显示名", "共享属性", "实现方", "状态", "说明"],
+        [[i["apiName"], i["displayName"], ", ".join(i["sharedProperties"]),
+          ", ".join(i["implementations"]), i["status"], i["description"]] for i in interfaces],
+    )
+    metrics_md = _md_table(
+        ["apiName", "指标名", "单位", "状态", "口径说明"],
+        [[m["apiName"], m["displayName"], m["unit"], m["status"], m["definition"]] for m in metrics],
+    )
+    if metrics:
+        metrics_md += "\n\n" + "\n\n".join(
+            "### %s\n\n```sql\n%s\n```" % (m["displayName"], m["sql"] or "-- 尚未配置口径 SQL")
+            for m in metrics
+        )
+    object_sets_md = _md_table(
+        ["名称", "对象类型", "筛选条件", "展示字段", "创建人"],
+        [[o["name"], o["objectTypeId"], json.dumps(o["filters"], ensure_ascii=False),
+          ", ".join(o["columns"]), o["createdBy"]] for o in object_sets],
+    )
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("README.md", readme)
+        for name, items in (("terms", terms), ("interfaces", interfaces),
+                            ("metrics", metrics), ("object-sets", object_sets)):
+            archive.writestr("%s.json" % name, json.dumps(items, ensure_ascii=False, indent=2))
+        for name, text in (("terms", terms_md), ("interfaces", interfaces_md),
+                           ("metrics", metrics_md), ("object-sets", object_sets_md)):
+            archive.writestr("%s.md" % name, text)
+    audit(actor, "export_governance_bundle", space_id,
+          "导出治理文件：术语 %d / 接口 %d / 指标 %d / 对象集 %d"
+          % (len(terms), len(interfaces), len(metrics), len(object_sets)))
+    buffer.seek(0)
+    return {"stream": buffer, "filename": "ontology-governance.zip",
+            "size": len(buffer.getvalue()),
+            "counts": {"terms": len(terms), "interfaces": len(interfaces),
+                       "metrics": len(metrics), "objectSets": len(object_sets)}}

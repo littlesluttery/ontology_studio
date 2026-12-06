@@ -56,6 +56,20 @@ def get_object_set(set_id: str) -> Dict[str, Any]:
             "createdBy": row["created_by"], "createdAt": row["created_at"]}
 
 
+def update_object_set(set_id: str, payload: Dict[str, Any], actor: str = "本") -> Dict[str, Any]:
+    current = get_object_set(set_id)
+    name = (payload.get("name") or "").strip() or current["name"]
+    type_id = payload.get("objectTypeId") or current["objectTypeId"]
+    model_service.get_object_type(type_id, model_service.SPACE_ID)
+    db.update("object_set", "id", set_id, {
+        "object_type_id": type_id, "name": name,
+        "filters": db.jdumps(payload.get("filters", current["filters"])),
+        "columns": db.jdumps(payload.get("columns", current["columns"])),
+    })
+    audit(actor, "update_object_set", set_id, name)
+    return get_object_set(set_id)
+
+
 def run_object_set(set_id: str, limit: int = 50, offset: int = 0,
                    denied: Optional[List[str]] = None) -> Dict[str, Any]:
     item = get_object_set(set_id)

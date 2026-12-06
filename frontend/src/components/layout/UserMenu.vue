@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
 import { ROLE_LABELS, useAuthStore } from '@/stores/auth'
 import { usePermission } from '@/composables/usePermission'
 import type { RoleName } from '@/types/auth'
 
 const auth = useAuthStore()
 const permission = usePermission()
+const router = useRouter()
 
 const user = computed(() => auth.user)
 const initials = computed(() => user.value?.avatar ?? '本')
@@ -16,6 +18,17 @@ const canWrite = computed(() => permission.canEditModel.value)
 async function switchTo(role: RoleName): Promise<void> {
   await auth.changeRole(role)
   ElMessage.success(`已切换角色：${ROLE_LABELS[role] ?? role}`)
+}
+
+async function doLogout(): Promise<void> {
+  try {
+    await ElMessageBox.confirm('退出后需重新选择身份登录，确定继续？', '退出登录',
+      { type: 'warning', confirmButtonText: '退出', cancelButtonText: '取消' })
+  } catch {
+    return
+  }
+  await auth.logout()
+  await router.replace('/login')
 }
 </script>
 
@@ -38,7 +51,7 @@ async function switchTo(role: RoleName): Promise<void> {
         <el-dropdown-item v-for="role in auth.rolePresets" :key="role" @click="switchTo(role)">
           切换为 {{ ROLE_LABELS[role] ?? role }}
         </el-dropdown-item>
-        <el-dropdown-item divided @click="auth.logout()">退出登录</el-dropdown-item>
+        <el-dropdown-item divided @click="doLogout">退出登录</el-dropdown-item>
       </el-dropdown-menu>
     </template>
   </el-dropdown>

@@ -3,13 +3,34 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Header, Query
 
-from ..auth import ROLE_PRESETS, get_user, issue_token, load_user
-from ..core import ok
+from ..auth import ROLE_PRESETS, get_user, issue_token, load_user, revoke_token
+from ..core import ApiError, ok
 from ..services import dashboard_service
 
 router = APIRouter(tags=["system"])
+
+
+@router.post("/auth/login")
+def login(payload: Dict[str, Any] = Body(default={})) -> Dict[str, Any]:
+    """演示登录：按选定角色签发 JWT（账号表无密码字段，角色即身份）。"""
+    role = payload.get("role")
+    if role not in ROLE_PRESETS:
+        raise ApiError("请选择有效的登录角色", 422, 422)
+    user = load_user(role)
+    issued = issue_token(user)
+    issued.update({"user": user, "rolePresets": list(ROLE_PRESETS.keys())})
+    return ok(issued, "登录成功")
+
+
+@router.post("/auth/logout")
+def logout(authorization: str = Header(default="", alias="Authorization"),
+           user: Dict[str, Any] = Depends(get_user)) -> Dict[str, Any]:
+    """退出登录：撤销本次 Bearer 令牌，前端随后清理本地身份。"""
+    if authorization.lower().startswith("bearer "):
+        revoke_token(authorization[7:].strip())
+    return ok({"loggedOut": True, "user": user["name"]}, "已退出登录")
 
 
 @router.get("/auth/profile")

@@ -38,7 +38,7 @@
 | Agent 与行动中心 | 双 MCP 服务、工具注册、Action 提议 / 执行（`Idempotency-Key`）/ 状态 / 重试 / 对账、行动审批与邮件二次确认 |
 | 应用装配中心 | 四层装配、对话式生成前端代码到会话独立工作区、清单与开发包导出 |
 | 受控查询控制台 | Cypher / SPARQL 子集，只读校验 + 本地真实执行，禁写子句 |
-| 语义治理中心 | 术语表、接口契约、十阶段生成流水线、指标模型、对象集、事实（asOf）、质量、对齐、冲突与来源优先级、RML 导出、模型资产包 |
+| 语义治理中心 | 术语表（可从建模结果一键带入对象类型 / 属性 / 枚举 / 链接，手工术语不被覆盖）、接口契约 / 指标模型 / 对象集的编辑与治理文件 ZIP 导出、十阶段生成流水线、事实（asOf）、质量、对齐、冲突与来源优先级、RML 导出、模型资产包 |
 | 平台运维中心 | 运行指标与 Prometheus 文本、长任务断点续跑、调度器、事件与 Webhook 投递、Skills / SDK 生成、资源授权与字段策略、备份恢复、审计链校验、模型网关（chat + embedding，本地 / 现有 API） |
 | 使用指南（`/guide`） | 先按页面介绍每个模块的功能与适用角色，最后给出端到端使用案例、验收清单与常见问题 |
 
@@ -64,7 +64,7 @@ ontology_studio/
 │  │  ├─ seed.py                # 启动初始化（仅建模骨架，不含业务数据）
 │  │  ├─ sandbox.py             # 函数执行沙箱
 │  │  ├─ mcp_server.py          # 双 MCP 服务端核心
-│  │  ├─ routers/               # 13 个领域路由（约 204 个端点）
+│  │  ├─ routers/               # 13 个领域路由（211 个端点）
 │  │  ├─ services/              # 24 个领域服务
 │  │  └─ data/                  # 装配中心会话工作区（运行时产物）
 │  ├─ data/                     # 持久化：ontology.db、.jwt_secret、model_gateway.json、audit/、backups/、uploads/
@@ -198,12 +198,12 @@ python run.py
 
 ## 认证与权限
 
-**演示身份（仅开发环境）**
+**身份来源**
 
-- 请求头 `X-Token: ontology-studio-demo-token`（前端默认携带，见 `frontend/src/api/request.ts`）
-- `POST /api/v1/auth/token` 可签发本地 HS256 JWT（TTL 8 小时），也支持 `Authorization: Bearer <JWT>`
-- `X-Active-Role` 显式切换角色；切换后**只取该角色预设权限，不与基础角色叠加**
-- 种子用户：`u-1`「本」（本体工程师 · 治理委员会），无口令登录，生产环境应由内网网关对接 SSO
+- 页面登录：访问 `/login` 选择角色 → `POST /api/v1/auth/login` 签发本地 HS256 JWT（TTL 8 小时）并写入浏览器；退出调用 `POST /api/v1/auth/logout` 撤销本次令牌并清理本地状态。
+- API 调用：显式携带 `X-Token: ontology-studio-demo-token` 或 `Authorization: Bearer <JWT>`；未带任何身份返回 401，浏览器不再隐式回退演示令牌。
+- `POST /api/v1/auth/token` 可为已有身份签发 JWT；`X-Active-Role` 显式切换角色，且优先于令牌中的角色；切换后**只取该角色预设权限，不与基础角色叠加**。
+- 种子用户：`u-1`「本」（本体工程师 · 治理委员会），账号表无密码字段，登录角色即身份；生产环境应由内网网关对接 SSO。
 
 **角色预设（8 个）**
 
@@ -232,11 +232,11 @@ python run.py
 
 ## API 概览
 
-所有接口挂在 `/api/v1` 下，按领域分为 13 个路由模块（共约 204 个端点）：
+所有接口挂在 `/api/v1` 下，按领域分为 13 个路由模块（共 211 个端点）：
 
 | 路由 | 端点数 | 领域 |
 |---|---|---|
-| `system.py` | 9 | 身份、工作台、通知、搜索 |
+| `system.py` | 11 | 登录/登出、身份、工作台、通知、搜索 |
 | `ontology.py` | 31 | 空间、对象类型、属性、链接、接口、函数、操作、导入导出、版本发布 |
 | `cq.py` | 8 | 能力问题（CQ）与覆盖度 |
 | `validation.py` | 9 | 校验闸、三区流转、签核 |
@@ -246,7 +246,7 @@ python run.py
 | `assembly.py` | 6 | 四层装配、对话式生成、开发包导出 |
 | `ai.py` | 5 | AI 辅助建模（SSE 流式）、候选采纳 |
 | `query.py` | 3 | Cypher / SPARQL 子集，`/query/capabilities` 声明边界 |
-| `governance.py` | 32 | 术语、接口契约、十阶段、指标、对象集、事实、质量、对齐、冲突、RML、资产包 |
+| `governance.py` | 36 | 术语（含建模结果带入）、接口契约 / 指标 / 对象集增删改、治理文件导出、十阶段、事实、质量、对齐、冲突、RML、资产包 |
 | `platform.py` | 49 | 指标、任务调度、事件、Webhook、Skills/SDK、备份、授权、字段策略、审批确认、审计、模型网关（chat / embedding） |
 | `mcp.py` | 2 | MCP 传输：`GET /mcp` 能力描述，`POST /mcp` JSON-RPC 2.0 |
 
@@ -300,6 +300,8 @@ powershell -ExecutionPolicy Bypass -File backend/_e2e3.ps1
 ## 文档
 
 平台内置使用指南（v1.1）：点击页面右上角的文档图标（或直接访问 `/guide`）。指南先按页面介绍全部 12 个模块的功能、路径与适用角色，再以「公安案件侦查本体」为例，用文字 + 真实页面截图演示端到端案例：「写 CQ → 建对象类型/属性/链接 → 三道校验闸 → 三区签核 → 发布 → 受控查询 → 数据接入 → Agent / 装配扩展」，最后附验收清单与常见问题。
+
+新库启动时会预置一个空的「公安案件侦查本体」空间（模型由用户按指南步骤建立），配套数据与文档在 `sample-data/police/`，按该目录 README 上传后即可跑通完整案例。受控查询支持 `RETURN n[, n.prop...]`、单属性等值 `WHERE`（含 `$param`）以及 SPARQL `PREFIX` / `SELECT` / `ASK`。
 
 | 文件 | 内容 |
 |---|---|

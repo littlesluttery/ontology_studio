@@ -1,8 +1,15 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { getToken } from '@/api/request'
 
 const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { title: '登录 · Ontology Studio', public: true },
+  },
   {
     path: '/',
     name: 'dashboard',
@@ -85,6 +92,12 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if (to.name === 'login') {
+    return true
+  }
+  if (!getToken()) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
   const auth = useAuthStore()
   await auth.fetchProfile()
   const required = (to.meta.roles as string[] | undefined) ?? []
